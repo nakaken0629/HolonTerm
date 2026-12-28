@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Holoterm.Core
 {
     [Flags]
-    public enum CellFlags : byte { None = 0, Bold = 1, Underline = 2, Inverse = 4 }
+    public enum CellFlags : byte { None = 0, Bold = 1, Underline = 2, Inverse = 4, Wrapped = 8 } // Wrapped: この文字の後で折り返して次の行へ続く
 
     /// <summary>色は -1 が既定色、0-255 がパレット、RgbFlag 付きが 24bit 色。</summary>
     public struct Style

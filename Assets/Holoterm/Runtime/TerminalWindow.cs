@@ -28,6 +28,14 @@ namespace Holoterm
         float scrollRemainder;
         long historySeen;
         string preedit = "";
+        Selection selection;
+        string selectedText = "";  // 選択した内容。書き換わったら選択を解除する
+        bool dragging;
+        Camera view;
+        Vector2 pointer;           // ドラッグ中のマウスの位置 (GUI 座標)
+        float clickedAt = -1;
+        Vector2Int clickedCell;
+        int clicks;
         int drawnVersion = -1;
         bool dirty = true, cursorBlinkOn = true;
         readonly byte[] buffer = new byte[16384];
@@ -71,6 +79,7 @@ namespace Holoterm
         public void Resize(int cols, int rows)
         {
             if (cols == terminal.Cols && rows == terminal.Rows) return;
+            ClearSelection();
             terminal.Resize(cols, rows);
             pty.Resize(cols, rows); // シェルには SIGWINCH が届く
             PixelSize = FrameSize(cols, rows);
@@ -199,6 +208,10 @@ namespace Holoterm
             if (terminal.AlternateScreen) SetScroll(0);
             scrollOffset = Mathf.Min(scrollOffset, terminal.HistoryCount);
 
+            if (dragging) UpdateDrag();
+            else if (selection != null && terminal.Version != drawnVersion && selection.Text() != selectedText)
+                ClearSelection();
+
             bool blink = !ended && depthGoal == 0 && Time.unscaledTime % 1f < 0.6f;
             if (dirty || blink != cursorBlinkOn || terminal.Version != drawnVersion)
             {
@@ -291,10 +304,12 @@ namespace Holoterm
                     var bg = Palette.Resolve(style.Bg, Palette.Background);
                     bool inverse = (style.Flags & CellFlags.Inverse) != 0;
                     if (inverse) { var t = fg; fg = bg; bg = t; fg.a = 255; bg.a = 255; }
+                    bool selected = selection != null && selection.Contains(terminal.LineId(y, scrollOffset), x);
+                    if (selected) { fg = Palette.Foreground; bg = Palette.Selection; }
                     if (cursor) { fg = new Color32(0, 10, 20, 255); bg = Palette.Accent; }
 
                     float x0 = originX + x * cellWidth, y1 = originY - y * cellHeight, y0 = y1 - cellHeight;
-                    if (cursor || inverse || style.Bg != Style.Default) back.Rect(x0, y0, x0 + cellWidth, y1, bg);
+                    if (cursor || selected || inverse || style.Bg != Style.Default) back.Rect(x0, y0, x0 + cellWidth, y1, bg);
                     if ((style.Flags & CellFlags.Underline) != 0) back.Rect(x0, y0 + 2, x0 + cellWidth, y0 + 4, fg);
                     if (cell.Ch > ' ' && !UnderPreedit(x, y)) Glyph(cell.Ch, x0, y1 - FontSize * 0.98f, fg);
                 }
@@ -417,6 +432,103 @@ namespace Holoterm
                 g.uvBottomLeft, g.uvTopLeft, g.uvTopRight, g.uvBottomRight, color);
         }
 
+        public bool Dragging => dragging;
+        public string SelectedText => selection?.Text() ?? "";
+
+        /// <summary>ドラッグで選択。2 回押しで単語、3 回押しで行。Shift で範囲を伸ばす。</summary>
+        public void HandleMouse(Event e, Camera camera)
+        {
+            if (closing || e.button != 0) return;
+            view = camera;
+            pointer = e.mousePosition;
+            if (e.type == EventType.MouseDown) BeginDrag(e.shift);
+            else if (dragging && e.type == EventType.MouseDrag) UpdateSelection();
+            else if (dragging && e.type == EventType.MouseUp) EndDrag();
+        }
+
+        void BeginDrag(bool extend)
+        {
+            if (!PickCell(out var cell, out var local) || cell.y < 0 ||
+                Mathf.Abs(local.x) > PixelSize.x / 2 || local.y < -PixelSize.y / 2)
+            {
+                ClearSelection();
+                return;
+            }
+            var at = PositionOf(cell);
+
+            bool again = Time.unscaledTime - clickedAt < 0.4f && cell == clickedCell;
+            clicks = again ? clicks % 3 + 1 : 1;
+            clickedAt = Time.unscaledTime;
+            clickedCell = cell;
+
+            if (extend && selection != null) selection.Extend(at);
+            else selection = new Selection(terminal, at, (SelectionUnit)(clicks - 1));
+            dragging = true;
+            dirty = true;
+        }
+
+        void EndDrag()
+        {
+            UpdateSelection();
+            dragging = false;
+            if (selection.Active) selectedText = selection.Text();
+            else ClearSelection();
+        }
+
+        void UpdateDrag()
+        {
+            // アプリの外でボタンを離すと MouseUp が届かないことがある
+            if (!Input.GetMouseButton(0)) { EndDrag(); return; }
+
+            // 上下にはみ出したら、選びながらスクロールする
+            if (!terminal.AlternateScreen && PickCell(out var cell, out _))
+            {
+                if (cell.y < 0) Scroll(20 * Time.deltaTime);
+                else if (cell.y >= terminal.Rows) Scroll(-20 * Time.deltaTime);
+            }
+            UpdateSelection();
+        }
+
+        void UpdateSelection()
+        {
+            if (PickCell(out var cell, out _) && selection.Extend(PositionOf(cell))) dirty = true;
+        }
+
+        TextPosition PositionOf(Vector2Int cell) => new TextPosition(
+            terminal.LineId(Mathf.Clamp(cell.y, 0, terminal.Rows - 1), scrollOffset),
+            Mathf.Clamp(cell.x, 0, terminal.Cols - 1));
+
+        /// <summary>マウスの指す桁と行。傾いた面との交点から求める。画面外なら範囲外の値になる。</summary>
+        bool PickCell(out Vector2Int cell, out Vector2 local)
+        {
+            cell = default;
+            local = default;
+            var ray = view.ScreenPointToRay(new Vector3(pointer.x, UnityEngine.Screen.height - pointer.y));
+            if (!new Plane(transform.forward, transform.position).Raycast(ray, out float distance)) return false;
+            local = transform.InverseTransformPoint(ray.GetPoint(distance));
+            cell = new Vector2Int(
+                Mathf.FloorToInt((local.x + PixelSize.x / 2 - Padding) / cellWidth),
+                Mathf.FloorToInt((PixelSize.y / 2 - TitleHeight - Padding - local.y) / cellHeight));
+            return true;
+        }
+
+        /// <summary>セルの中心の画面上の位置 (GUI 座標)。動作確認用。</summary>
+        public Vector2 CellScreenPosition(int col, int row, Camera camera)
+        {
+            var p = camera.WorldToScreenPoint(transform.TransformPoint(new Vector3(
+                -PixelSize.x / 2 + Padding + (col + 0.5f) * cellWidth,
+                PixelSize.y / 2 - TitleHeight - Padding - (row + 0.5f) * cellHeight)));
+            return new Vector2(p.x, UnityEngine.Screen.height - p.y);
+        }
+
+        void ClearSelection()
+        {
+            dragging = false;
+            if (selection == null) return;
+            selection = null;
+            dirty = true;
+        }
+
         /// <param name="composing">日本語入力の変換中。確定や候補選択のキーをシェルに送らない。</param>
         public void HandleKey(Event e, bool composing)
         {
@@ -427,6 +539,7 @@ namespace Holoterm
             if (e.command)
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
+                else if (e.keyCode == KeyCode.C) Copy();
                 else if (e.keyCode == KeyCode.W && Connection != null) BeginClose();
                 else if (e.keyCode == KeyCode.UpArrow) Scroll(terminal.Rows - 1);
                 else if (e.keyCode == KeyCode.DownArrow) Scroll(1 - terminal.Rows);
@@ -466,6 +579,7 @@ namespace Holoterm
         // キー入力したら現在の行に戻る
         void Type(string s)
         {
+            ClearSelection();
             SetScroll(0);
             Send(s);
         }
@@ -490,6 +604,13 @@ namespace Holoterm
                 case KeyCode.PageDown: return "\x1b[6~";
                 default: return null;
             }
+        }
+
+        // 何も選んでいないときは、クリップボードを書き換えない
+        void Copy()
+        {
+            var s = SelectedText;
+            if (s.Length > 0) GUIUtility.systemCopyBuffer = s;
         }
 
         void Paste(string s)

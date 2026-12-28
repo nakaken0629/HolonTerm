@@ -25,6 +25,18 @@ namespace Holoterm.Core
             var line = history[history.Count + row];
             return x < line.Length ? line[x] : new Cell { Ch = ' ', Style = Style.Plain };
         }
+        /// <summary>画面の offset 行さかのぼった表示で、y 行目にある行の通し番号。</summary>
+        public long LineId(int y, int offset) => HistoryPushed + y - offset;
+
+        /// <summary>通し番号の行。捨てられた行や画面の外は null。</summary>
+        public Cell[] Line(long id)
+        {
+            long index = id - (HistoryPushed - history.Count);
+            if (index < 0 || index >= history.Count + Rows) return null;
+            // 全画面アプリの表示は、通常画面の履歴とはつながらない
+            if (index < history.Count) return AlternateScreen ? null : history[(int)index];
+            return Screen.Line((int)index - history.Count);
+        }
         public Screen Screen { get; private set; }
         public int CursorX { get; private set; }
         public int CursorY { get; private set; }
@@ -199,6 +211,14 @@ namespace Holoterm.Core
             if (width == 0) return;
             if (wrapPending || (width == 2 && CursorX == Cols - 1 && autoWrap))
             {
+                // コピーで行をつなげられるように、折り返した位置を残す
+                int last = wrapPending ? CursorX : CursorX - 1;
+                if (last >= 0)
+                {
+                    var cell = Screen[last, CursorY];
+                    cell.Style.Flags |= CellFlags.Wrapped;
+                    Screen[last, CursorY] = cell;
+                }
                 CursorX = 0;
                 LineFeed();
             }

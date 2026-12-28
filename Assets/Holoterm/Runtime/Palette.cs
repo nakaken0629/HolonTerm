@@ -7,6 +7,7 @@ namespace Holoterm
     {
         public static readonly Color32 Foreground = new Color32(190, 245, 255, 255);
         public static readonly Color32 Background = new Color32(6, 12, 24, 225);
+        public static readonly Color32 Selection = new Color32(60, 95, 190, 255);
         public static readonly Color32 Accent = new Color32(0, 240, 255, 255);
 
         static readonly uint[] Ansi =

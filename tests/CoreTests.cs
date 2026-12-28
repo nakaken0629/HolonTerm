@@ -29,6 +29,46 @@ static class CoreTests
         return t;
     }
 
+    static string Select(Terminal t, int col, int row, int toCol, int toRow, SelectionUnit unit = SelectionUnit.Character, int offset = 0)
+    {
+        var s = new Selection(t, new TextPosition(t.LineId(row, offset), col), unit);
+        s.Extend(new TextPosition(t.LineId(toRow, offset), toCol));
+        return s.Text();
+    }
+
+    static void Selections()
+    {
+        var t = New("hello\r\nworld");
+        Check("select in line", "ell", Select(t, 1, 0, 3, 0));
+        Check("select backwards", "ell", Select(t, 3, 0, 1, 0));
+        Check("select lines", "llo\nwor", Select(t, 2, 0, 2, 1));
+        Check("select to end trims", "hello\nworld", Select(t, 0, 0, 9, 1));
+        Check("select keeps inner space", "lo ", Select(t, 3, 0, 5, 0));
+        Check("click selects nothing", "", new Selection(t, new TextPosition(t.LineId(0, 0), 1), SelectionUnit.Character).Text());
+
+        Check("select wrapped", "0123456789abc", Select(New("0123456789abc"), 0, 0, 9, 1));
+        Check("select exact width", "0123456789\nabc", Select(New("0123456789\r\nabc"), 0, 0, 9, 1));
+        Check("select wide", "日本", Select(New("日本語"), 1, 0, 2, 0));
+        Check("select wide wrap", "abcdefghi日", Select(New("abcdefghi日"), 0, 0, 9, 1));
+
+        t = New("cd /tmp/a.txt;ls", 20);
+        Check("select word", "/tmp/a.txt", Select(t, 6, 0, 6, 0, SelectionUnit.Word));
+        Check("select words", "cd /tmp/a.txt", Select(t, 0, 0, 6, 0, SelectionUnit.Word));
+        Check("select delimiter", ";", Select(t, 13, 0, 13, 0, SelectionUnit.Word));
+        t = New("x http://example.com/y z");
+        Check("select wrapped word", "http://example.com/y", Select(t, 1, 1, 1, 1, SelectionUnit.Word));
+        Check("select wrapped line", "x http://example.com/y z", Select(t, 0, 1, 0, 1, SelectionUnit.Line));
+
+        t = New("1\r\n2\r\n3\r\n4\r\n5\r\n6");
+        Check("select history", "1\n2\n3", Select(t, 0, 0, 9, 2, SelectionUnit.Character, 2));
+        var kept = new Selection(t, new TextPosition(t.LineId(0, 0), 0), SelectionUnit.Line);
+        Feed(t, "\r\n7\r\n8");
+        Check("selection follows scroll", "3", kept.Text());
+
+        t = New("main1\r\n2\r\n3\r\n4\r\n5\x1b[?1049h\x1b[Halt");
+        Check("select alt screen", "alt", Select(t, 0, 0, 9, 0, SelectionUnit.Line));
+    }
+
     static int Main()
     {
         var t = New("ab\r\ncd");
@@ -78,6 +118,7 @@ static class CoreTests
         Check("cursor report", "\x1b[1;3R", reply);
 
         HistoryAndResize();
+        Selections();
         Requests();
         PtyRoundTrip();
         Wrapper("/bin/zsh");

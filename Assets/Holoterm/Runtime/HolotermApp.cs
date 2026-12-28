@@ -182,7 +182,8 @@ namespace Holoterm
             float distance = height * 0.5f / tan;
 
             // マウスの位置に合わせて視点を少し回り込ませる
-            look = Vector2.Lerp(look, mouse, 1 - Mathf.Exp(-4 * Time.deltaTime));
+            // 文字を選択している間は視点を止めて、狙った位置がずれないようにする
+            if (Focused == null || !Focused.Dragging) look = Vector2.Lerp(look, mouse, 1 - Mathf.Exp(-4 * Time.deltaTime));
             var rotation = Quaternion.Euler(-look.y * 3, look.x * 5, 0);
             cam.transform.SetPositionAndRotation(rotation * new Vector3(0, 0, -distance), rotation);
         }
@@ -197,10 +198,28 @@ namespace Holoterm
                 bool inside = p.x >= 0 && p.y >= 0 && p.x <= UnityEngine.Screen.width && p.y <= UnityEngine.Screen.height;
                 mouse = inside ? new Vector2(p.x / UnityEngine.Screen.width * 2 - 1, 1 - p.y / UnityEngine.Screen.height * 2) : Vector2.zero;
             }
-            if (!HandleZoom(e)) Focused?.HandleKey(e, composing);
+            if (e.isMouse) Focused?.HandleMouse(e, cam);
+            else if (!HandleZoom(e)) Focused?.HandleKey(e, composing);
+        }
+
+        // クリップボードは書き換えず、実際のマウス操作と同じ入口を通す
+        void DebugSelect(bool drag, int[] v)
+        {
+            var w = Focused;
+            if (w == null) return;
+            void Mouse(EventType type, int col, int row) => w.HandleMouse(
+                new Event { type = type, button = 0, mousePosition = w.CellScreenPosition(col, row, cam) }, cam);
+            for (int i = 0; i < (drag ? 1 : v[2]); i++)
+            {
+                Mouse(EventType.MouseDown, v[0], v[1]);
+                if (drag) Mouse(EventType.MouseDrag, v[2], v[3]);
+                Mouse(EventType.MouseUp, drag ? v[2] : v[0], drag ? v[3] : v[1]);
+            }
+            Debug.Log("[selected]" + w.SelectedText + "[/selected]");
         }
 
         // 開発ビルドの動作確認用: -holotermType <入力> -holotermShot <png>
+        // -holotermDrag <桁,行,桁,行> -holotermClick <桁,行,回数> (選んだ内容はログに出す)
         // -holotermScroll <行数> -holotermZoom <倍率> -holotermSize <幅x高さ> -holotermCompose <変換中の文字>
         // 指定した順に 3 秒おきに実行し、最後に終了する
         IEnumerator DebugCapture()
@@ -222,6 +241,10 @@ namespace Holoterm
                     case "-holotermScroll": Focused?.Scroll(float.Parse(value)); break;
                     case "-holotermZoom": SetZoom(float.Parse(value)); break;
                     case "-holotermCompose": debugComposition = value; break;
+                    case "-holotermDrag":
+                    case "-holotermClick":
+                        DebugSelect(key == "-holotermDrag", Array.ConvertAll(value.Split(','), int.Parse));
+                        break;
                     case "-holotermSize":
                         var wh = value.Split('x');
                         UnityEngine.Screen.SetResolution(int.Parse(wh[0]), int.Parse(wh[1]), false);

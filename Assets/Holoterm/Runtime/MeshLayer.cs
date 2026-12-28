@@ -35,6 +35,15 @@ namespace Holoterm
             Quad(new Vector3(x0, y0), new Vector3(x0, y1), new Vector3(x1, y1), new Vector3(x1, y0),
                  default, default, default, default, color);
 
+        /// <summary>奥行き z の、下端と上端で色が変わる四角形。</summary>
+        public void Gradient(float x0, float y0, float x1, float y1, float z, Color32 bottom, Color32 top)
+        {
+            Quad(new Vector3(x0, y0, z), new Vector3(x0, y1, z), new Vector3(x1, y1, z), new Vector3(x1, y0, z),
+                 default, default, default, default, bottom);
+            colors[colors.Count - 3] = top;
+            colors[colors.Count - 2] = top;
+        }
+
         /// <summary>左下、左上、右上、右下の順。</summary>
         public void Quad(Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br,
                          Vector2 uvBl, Vector2 uvTl, Vector2 uvTr, Vector2 uvBr, Color32 color)
@@ -54,6 +63,7 @@ namespace Holoterm
             mesh.SetColors(colors);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
         }
     }
 }

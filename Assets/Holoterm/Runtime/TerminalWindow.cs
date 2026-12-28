@@ -37,6 +37,8 @@ namespace Holoterm
             back = new MeshLayer(transform, "Back", flat, 0);
             text = new MeshLayer(transform, "Text", font.material, 1);
 
+            BuildHologram();
+
             terminal = new Terminal(cols, rows);
             terminal.Reply += Send;
             pty = PtySession.StartLoginShell(cols, rows);
@@ -129,6 +131,34 @@ namespace Holoterm
             back.Rect(right - 2, bottom, right, top, line);
             back.Rect(left, top - TitleHeight, right, top - TitleHeight + 1, line);
         }
+
+        /// <summary>本体の前後に置く飾り。奥行きの差で、傾いたときに立体に見える。</summary>
+        void BuildHologram()
+        {
+            var glow = new Material(Resources.Load<Shader>("HolotermGlow"));
+            var layer = new MeshLayer(transform, "Hologram", glow, 2);
+            float x = PixelSize.x / 2, y = PixelSize.y / 2;
+
+            var bright = new Color32(0, 240, 255, 230);
+            foreach (var sx in new[] { -1f, 1f })
+                foreach (var sy in new[] { -1f, 1f })
+                {
+                    float cx = sx * (x + 16), cy = sy * (y + 16);
+                    Bar(layer, cx, cy, cx - sx * 54, cy - sy * 4, -40, bright);
+                    Bar(layer, cx, cy, cx - sx * 4, cy - sy * 54, -40, bright);
+                }
+
+            var dim = new Color32(190, 60, 255, 90);
+            float bx = x + 26, by = y + 26;
+            Bar(layer, -bx, by - 2, bx, by, 70, dim);
+            Bar(layer, -bx, -by, bx, -by + 2, 70, dim);
+            Bar(layer, -bx, -by, -bx + 2, by, 70, dim);
+            Bar(layer, bx - 2, -by, bx, by, 70, dim);
+            layer.Apply();
+        }
+
+        static void Bar(MeshLayer layer, float x0, float y0, float x1, float y1, float z, Color32 color) =>
+            layer.Gradient(Mathf.Min(x0, x1), Mathf.Min(y0, y1), Mathf.Max(x0, x1), Mathf.Max(y0, y1), z, color, color);
 
         void Glyph(int code, float x, float baseline, Color32 color)
         {

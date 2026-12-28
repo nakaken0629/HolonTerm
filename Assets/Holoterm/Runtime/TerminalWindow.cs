@@ -37,11 +37,13 @@ namespace Holoterm
         public bool Gone => closing && openness <= 0;
         public int ExitCode => exitCode;
 
-        /// <summary>ラッパーからの接続通知。ローカルシェルのウィンドウだけが受け付ける。</summary>
+        /// <summary>ラッパーからの接続通知。合言葉を知るシェルからのものだけが届く。</summary>
         public event System.Action<TerminalWindow, OpenRequest> OpenRequested;
 
         /// <summary>このウィンドウを開かせた接続。ローカルシェルなら null。</summary>
-        public OpenRequest Origin { get; private set; }
+        public Connection Connection { get; private set; }
+        /// <summary>開かせた側のラッパーが待っている要求の番号。</summary>
+        public string RequestId { get; private set; }
         public TerminalWindow Parent { get; private set; }
 
         static void Measure()
@@ -119,23 +121,26 @@ namespace Holoterm
         {
             title = "holoterm";
             Build(cols, rows);
-            terminal.Osc += s =>
-            {
-                var request = OpenRequest.Parse(s, integration.Token);
-                if (request != null) OpenRequested?.Invoke(this, request);
-            };
+            Listen(integration.Token);
             pty = PtySession.StartLoginShell(cols, rows, integration);
         }
 
-        /// <summary>接続先のウィンドウ。OSC は購読しないので、接続先からは何も起動できない。</summary>
-        public void OpenConnection(int cols, int rows, TerminalWindow parent, OpenRequest request)
+        public void OpenConnection(int cols, int rows, TerminalWindow parent, string requestId, Connection connection)
         {
             Parent = parent;
-            Origin = request;
-            title = request.Title;
+            RequestId = requestId;
+            Connection = connection;
+            title = connection.Title;
             Build(cols, rows);
-            pty = request.Start(cols, rows);
+            if (connection.Token != null) Listen(connection.Token);
+            pty = connection.Start(cols, rows);
         }
+
+        void Listen(string token) => terminal.Osc += s =>
+        {
+            var request = OpenRequest.Parse(s, token);
+            if (request != null) OpenRequested?.Invoke(this, request);
+        };
 
         void Build(int cols, int rows)
         {
@@ -224,7 +229,7 @@ namespace Holoterm
 
             // 接続に失敗した場合は、エラーを読めるように開いたままにする。
             // telnet は正常な切断でも 0 以外を返すので、すぐ終わった場合だけ
-            bool failed = Origin != null && (Origin.Name == "ssh"
+            bool failed = Connection != null && (Connection.Last.Name == "ssh"
                 ? exitCode == 255
                 : exitCode != 0 && Time.time - startedAt < 5);
             if (!failed) { closing = true; return; }
@@ -422,7 +427,7 @@ namespace Holoterm
             if (e.command)
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
-                else if (e.keyCode == KeyCode.W && Parent != null) BeginClose();
+                else if (e.keyCode == KeyCode.W && Connection != null) BeginClose();
                 else if (e.keyCode == KeyCode.UpArrow) Scroll(terminal.Rows - 1);
                 else if (e.keyCode == KeyCode.DownArrow) Scroll(1 - terminal.Rows);
                 return;

@@ -83,7 +83,9 @@ namespace Holoterm
             var child = NewWindow();
             try
             {
-                child.OpenConnection(grid.x, grid.y, parent, request);
+                var connection = parent.Connection == null ? Connection.FromLocal(request) : parent.Connection.Next(request);
+                child.OpenConnection(grid.x, grid.y, parent, request.Id, connection);
+                child.OpenRequested += OnOpenRequested;
                 Add(child);
             }
             catch (InvalidOperationException e)
@@ -158,8 +160,8 @@ namespace Holoterm
                 if (w.Closing && replied.Add(w))
                 {
                     if (w.Parent != null && !w.Parent.Closing)
-                        w.Parent.Send(OpenRequest.Response(w.Origin.Id, w.ExitCode.ToString()));
-                    else if (w.Parent == null)
+                        w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
+                    else if (w.Connection == null)
                         windows.ForEach(child => child.BeginClose());
                     Restack();
                 }

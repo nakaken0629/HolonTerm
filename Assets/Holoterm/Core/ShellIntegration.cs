@@ -17,15 +17,80 @@ namespace Holoterm.Core
         public ShellIntegration(string directory)
         {
             this.directory = directory;
-            var bytes = new byte[16];
-            using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
-            Token = BitConverter.ToString(bytes).Replace("-", "");
+            Token = NewToken();
 
             Directory.CreateDirectory(directory);
             File.WriteAllText(Path.Combine(directory, ".zshenv"), ZshEnv);
             File.WriteAllText(Path.Combine(directory, "holoterm.zsh"), Zsh + Common);
             File.WriteAllText(Path.Combine(directory, "holoterm.bash"), Bash + Common);
         }
+
+        public static string NewToken()
+        {
+            var bytes = new byte[16];
+            using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
+            return BitConverter.ToString(bytes).Replace("-", "");
+        }
+
+        /// <summary>
+        /// 接続先で実行する POSIX sh のスクリプト。ラッパー関数を入れてログインシェルを開く。
+        /// 対応は sh / ash / dash / bash / zsh。ほかのシェルはそのまま開く。
+        /// </summary>
+        public static string Bootstrap(string token) =>
+            RemoteHead + "_holoterm_token=" + token + "\n" + RemoteFunctions + Common + RemoteTail;
+
+        // 一時ファイルは読み込んだ直後に消す。合言葉は環境変数にしない
+        const string RemoteHead = @"d=$(mktemp -d ""${TMPDIR:-/tmp}/holoterm.XXXXXX"") || exec ""${SHELL:-/bin/sh}"" -l
+[ -f /etc/motd ] && [ ! -f ""$HOME/.hushlogin"" ] && cat /etc/motd
+cat > ""$d/rc"" <<'HOLOTERM_RC'
+";
+
+        const string RemoteFunctions = @"_holoterm_which() { echo ""$1""; }
+";
+
+        const string RemoteTail = @"for _holoterm_c in ssh telnet; do
+  if command -v $_holoterm_c >/dev/null 2>&1; then
+    eval ""$_holoterm_c() { _holoterm_run $_holoterm_c \""\$@\""; }""
+  fi
+done
+unset _holoterm_c
+HOLOTERM_RC
+case ${SHELL##*/} in
+  bash)
+    cat > ""$d/bashrc"" <<HOLOTERM_BASH
+[ -f /etc/profile ] && . /etc/profile
+for f in ""\$HOME/.bash_profile"" ""\$HOME/.bash_login"" ""\$HOME/.profile""; do
+  if [ -f ""\$f"" ]; then . ""\$f""; break; fi
+done
+. '$d/rc'
+rm -rf '$d'
+HOLOTERM_BASH
+    exec ""$SHELL"" --rcfile ""$d/bashrc"" -i ;;
+  zsh)
+    cat > ""$d/.zshenv"" <<HOLOTERM_ZSH
+if [ -n ""${ZDOTDIR+x}"" ]; then ZDOTDIR='${ZDOTDIR-}'; else unset ZDOTDIR; fi
+[ -f ""\${ZDOTDIR:-\$HOME}/.zshenv"" ] && . ""\${ZDOTDIR:-\$HOME}/.zshenv""
+_holoterm_install() {
+  precmd_functions=(\${precmd_functions:#_holoterm_install})
+  . '$d/rc'
+  rm -rf '$d'
+}
+precmd_functions+=(_holoterm_install)
+HOLOTERM_ZSH
+    ZDOTDIR=$d exec ""$SHELL"" -l -i ;;
+  sh|ash|dash|'')
+    cat > ""$d/env"" <<HOLOTERM_SH
+[ -n '${ENV-}' ] && [ -f '${ENV-}' ] && . '${ENV-}'
+. '$d/rc'
+rm -rf '$d'
+unset ENV
+HOLOTERM_SH
+    ENV=$d/env exec ""${SHELL:-/bin/sh}"" -l -i ;;
+  *)
+    rm -rf ""$d""
+    exec ""$SHELL"" -l ;;
+esac
+";
 
         public void Apply(Dictionary<string, string> env)
         {
@@ -79,7 +144,7 @@ unset _holoterm_c PROMPT_COMMAND HOLOTERM_TOKEN HOLOTERM_DIR
   local name=$1
   shift
   if [ ! -t 0 ] || [ ! -t 1 ]; then command $name ""$@""; return; fi
-  local id=$RANDOM$RANDOM saved reply payload
+  local id=$$$RANDOM saved reply payload
   payload=$(printf '%s\0' ""$(_holoterm_which $name)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')
   saved=$(stty -g)
   stty -echo

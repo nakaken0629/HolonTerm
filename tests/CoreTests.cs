@@ -82,6 +82,10 @@ static class CoreTests
         PtyRoundTrip();
         Wrapper("/bin/zsh");
         Wrapper("/bin/bash");
+        Connections();
+        foreach (var shell in new[] { "/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash" }) Bootstrap(shell);
+        var config = Environment.GetEnvironmentVariable("HOLOTERM_SSH_CONFIG");
+        if (config != null) MultiHop(config);
         Console.WriteLine($"{total - failed}/{total} passed");
         return failed == 0 ? 0 : 1;
     }
@@ -219,7 +223,7 @@ static class CoreTests
                 return sb.ToString();
             };
 
-            wait(() => screen().Contains("$ "));
+            wait(() => screen().Contains("$"));
             send("ssh -p 22 'my host'; echo code=$?\r");
             Check(shell + " request", true, wait(() => request != null));
             if (request == null) { Console.WriteLine(screen()); return; }
@@ -241,6 +245,144 @@ static class CoreTests
             Check(shell + " no request", null, request);
         }
         Directory.Delete(home, true);
+    }
+
+    static OpenRequest Request(string name, params string[] args) => new OpenRequest
+    {
+        Id = "1", Path = "/usr/bin/" + name, WorkingDirectory = "/tmp", AuthSock = "", SearchPath = "", Args = args
+    };
+
+    static string Decode(string remote)
+    {
+        var b64 = remote.Substring(remote.IndexOf("echo ") + 5);
+        return Encoding.UTF8.GetString(Convert.FromBase64String(b64.Substring(0, b64.IndexOf(' '))));
+    }
+
+    static void Connections()
+    {
+        var first = Connection.FromLocal(Request("ssh", "-p", "22", "-L", "1:h:2", "-AD9", "a"));
+        var args = first.Arguments();
+        Check("hop1 args", "-t,-p,22,-L,1:h:2,-AD9,a", string.Join(",", args.GetRange(0, args.Count - 1)));
+        Check("hop1 installs", true, Decode(args[args.Count - 1]).Contains(first.Token));
+
+        var evil = "x'; touch /tmp/pwned; '";
+        var second = first.Next(Request("ssh", "-oProxyCommand=evil", evil));
+        args = second.Arguments();
+        Check("remote args stay remote", "-t,-p,22,-A,a", string.Join(",", args.GetRange(0, args.Count - 1)));
+        var script = Decode(args[args.Count - 1]);
+        var expected = "exec ssh '-t' '-oProxyCommand=evil' " + @"'x'\''; touch /tmp/pwned; '\''' " + "'exec /bin/sh";
+        Check("quoted", true, script.Contains(expected));
+        Check("title", "ssh a > b", first.Next(Request("ssh", "-v", "b")).Title);
+        Check("new token per hop", false, first.Token == second.Token);
+
+        var command = Connection.FromLocal(Request("ssh", "-t", "a", "tmux"));
+        Check("no install with command", null, command.Token);
+        Check("command untouched", "-t,a,tmux", string.Join(",", command.Arguments()));
+        Check("no install for telnet", null, Connection.FromLocal(Request("telnet", "a")).Token);
+    }
+
+    sealed class Session : IDisposable
+    {
+        public readonly Terminal Terminal = new Terminal(200, 50);
+        public OpenRequest Request;
+        readonly PtySession pty;
+        readonly byte[] buf = new byte[4096];
+
+        public Session(PtySession pty, string token)
+        {
+            this.pty = pty;
+            Terminal.Osc += s => Request = OpenRequest.Parse(s, token) ?? Request;
+            Terminal.Reply += Send;
+        }
+
+        public void Send(string s) => pty.Write(Encoding.UTF8.GetBytes(s));
+
+        public string Screen
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                for (int y = 0; y < 50; y++) sb.AppendLine(Terminal.Screen.LineText(y));
+                return sb.ToString();
+            }
+        }
+
+        public bool Wait(Func<bool> done)
+        {
+            for (int i = 0; i < 1500 && !done(); i++)
+            {
+                int n = pty.Read(buf);
+                if (n > 0) Terminal.Feed(buf, n);
+                else Thread.Sleep(10);
+            }
+            if (!done()) Console.WriteLine(Screen.TrimEnd());
+            return done();
+        }
+
+        public void Dispose() => pty.Dispose();
+    }
+
+    // 接続先で動かすスクリプトを、手元の各シェルで実行して確かめる
+    static void Bootstrap(string shell)
+    {
+        if (!File.Exists(shell)) return;
+        var home = Path.Combine(Path.GetTempPath(), "holoterm-remote-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(home);
+        var rc = "PS1='$ '\nHISTFILE=/dev/null\nMARK=rc-loaded\n";
+        foreach (var name in new[] { ".zshrc", ".profile", ".bash_profile" }) File.WriteAllText(Path.Combine(home, name), rc);
+
+        var env = PtySession.BaseEnvironment();
+        env["HOME"] = home;
+        env["SHELL"] = shell;
+        env["TMPDIR"] = home;
+        env.Remove("ZDOTDIR");
+        env.Remove("ENV");
+        var token = ShellIntegration.NewToken();
+        var argv = new[] { "sh", "-c", ShellIntegration.Bootstrap(token) };
+        using (var s = new Session(PtySession.Start("/bin/sh", argv, env, home, 200, 50), token))
+        {
+            s.Wait(() => s.Screen.Contains("$"));
+            s.Send("echo $MARK; ssh host2; echo code=$?\r");
+            Check(shell + " remote request", true, s.Wait(() => s.Request != null));
+            if (s.Request != null)
+            {
+                Check(shell + " remote args", "ssh:host2", s.Request.Name + ":" + string.Join(",", s.Request.Args));
+                s.Send(OpenRequest.Response(s.Request.Id, "3"));
+                Check(shell + " remote exit code", true, s.Wait(() => s.Screen.Contains("code=3")));
+                Check(shell + " user rc", true, s.Screen.Contains("rc-loaded"));
+            }
+            Check(shell + " temp removed", 0, Directory.GetDirectories(home, "holoterm.*").Length);
+        }
+        Directory.Delete(home, true);
+    }
+
+    // docker/ssh-lab への実接続。HOLOTERM_SSH_CONFIG を指定したときだけ実行する
+    static void MultiHop(string config)
+    {
+        var request = Request("ssh", "-F", config, "container-1");
+        var connections = new[] { Connection.FromLocal(request), null, null };
+        var sessions = new Session[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var c = connections[i];
+            sessions[i] = new Session(c.Start(200, 50), c.Token);
+            var s = sessions[i];
+            Check("hop " + (i + 1) + " prompt", true, s.Wait(() => s.Screen.Contains("container-" + (i + 1) + ":~$")));
+            if (i == 2) break;
+            s.Send("ssh container-" + (i + 2) + "; echo code=$?\r");
+            Check("hop " + (i + 1) + " request", true, s.Wait(() => s.Request != null));
+            if (s.Request == null) return;
+            connections[i + 1] = c.Next(s.Request);
+        }
+        for (int i = 2; i > 0; i--)
+        {
+            var parent = sessions[i - 1];
+            sessions[i].Send("exit " + i + "\r");
+            sessions[i].Wait(() => sessions[i].Screen.Contains("logout") || sessions[i].Screen.Contains("exit " + i));
+            parent.Send(OpenRequest.Response(parent.Request.Id, i.ToString()));
+            Check("hop " + i + " resumes", true, parent.Wait(() => parent.Screen.Contains("code=" + i)));
+        }
+        foreach (var s in sessions) s.Dispose();
     }
 
     static void PtyRoundTrip()

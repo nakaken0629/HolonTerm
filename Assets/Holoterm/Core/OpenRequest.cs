@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -41,42 +40,8 @@ namespace Holoterm.Core
         public bool OpensShell()
         {
             if (Name == "telnet") return Array.Exists(Args, a => a.Length > 0 && a[0] != '-');
-
-            const string withValue = "BbcDEeFIiJLlmOoPpQRSWw";
-            const string noShell = "NfGVQOWTns";
-            bool hasHost = false, hasCommand = false, forceTty = false, optionsEnded = false;
-            for (int i = 0; i < Args.Length && !hasCommand; i++)
-            {
-                var a = Args[i];
-                if (!optionsEnded && a == "--") optionsEnded = true;
-                else if (!optionsEnded && a.Length > 1 && a[0] == '-')
-                {
-                    for (int k = 1; k < a.Length; k++)
-                    {
-                        if (noShell.IndexOf(a[k]) >= 0) return false;
-                        if (a[k] == 't') forceTty = true;
-                        if (withValue.IndexOf(a[k]) < 0) continue;
-                        if (k == a.Length - 1) i++; // 値は次の引数
-                        break;
-                    }
-                }
-                else if (!hasHost) hasHost = true;
-                else hasCommand = true;
-            }
-            return hasHost && (!hasCommand || forceTty);
-        }
-
-        public string Title => Name + " " + string.Join(" ", Args);
-
-        public PtySession Start(int cols, int rows)
-        {
-            var env = PtySession.BaseEnvironment();
-            if (SearchPath != "") env["PATH"] = SearchPath;
-            if (AuthSock != "") env["SSH_AUTH_SOCK"] = AuthSock;
-            var argv = new List<string> { Name };
-            argv.AddRange(Args);
-            var cwd = Directory.Exists(WorkingDirectory) ? WorkingDirectory : null;
-            return PtySession.Start(Path, argv, env, cwd, cols, rows);
+            var c = SshCommandLine.Parse(Args);
+            return !c.NoShell && c.Destination != null && (!c.HasCommand || c.ForceTty);
         }
 
         /// <summary>待っているラッパーへの返事。"pass" は「そのまま実行せよ」。</summary>

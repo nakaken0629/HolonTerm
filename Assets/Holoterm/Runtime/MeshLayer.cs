@@ -13,6 +13,8 @@ namespace Holoterm
         readonly List<int> triangles = new List<int>();
         readonly Mesh mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
 
+        public Renderer Renderer { get; }
+
         public MeshLayer(Transform parent, string name, Material material, int order)
         {
             var go = new GameObject(name);
@@ -21,6 +23,7 @@ namespace Holoterm
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.sortingOrder = order;
+            Renderer = r;
         }
 
         public void Clear()

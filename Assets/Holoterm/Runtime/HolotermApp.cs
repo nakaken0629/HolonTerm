@@ -1,15 +1,22 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Holoterm.Core;
 using UnityEngine;
 
 namespace Holoterm
 {
     public sealed class HolotermApp : MonoBehaviour
     {
-        TerminalWindow window;
+        const int Cols = 100, Rows = 30;
+
+        /// <summary>開いた順。末尾が最前面でフォーカスを持つ。</summary>
+        readonly List<TerminalWindow> windows = new List<TerminalWindow>();
+        Vector2 frameSize;
+        readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
         Camera cam;
         Vector2 look, mouse; // 画面中央を 0 とした -1..1
-        float openness;      // 0: 閉じている / 1: 開ききった
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() => new GameObject("Holoterm").AddComponent<HolotermApp>();
@@ -30,19 +37,79 @@ namespace Holoterm
             cam.gameObject.AddComponent<PostFx>();
             new GameObject("Cyberspace").AddComponent<Cyberspace>();
 
-            window = new GameObject("TerminalWindow").AddComponent<TerminalWindow>();
-            window.Open(100, 30);
+            var integration = new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell"));
+            var root = NewWindow();
+            root.OpenLocalShell(Cols, Rows, integration);
+            root.OpenRequested += OnOpenRequested;
+            Add(root);
+            frameSize = root.PixelSize;
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
         }
 
+        static TerminalWindow NewWindow() => new GameObject("TerminalWindow").AddComponent<TerminalWindow>();
+
+        TerminalWindow Focused => windows.FindLast(w => !w.Closing);
+
+        void Add(TerminalWindow window)
+        {
+            windows.Add(window);
+            Restack();
+        }
+
+        void Restack()
+        {
+            int depth = 0;
+            for (int i = windows.Count - 1; i >= 0; i--)
+                windows[i].SetDepth(windows[i].Closing ? 0 : depth++);
+        }
+
+        void OnOpenRequested(TerminalWindow parent, OpenRequest request)
+        {
+            if (!request.OpensShell())
+            {
+                parent.Send(OpenRequest.Response(request.Id, "pass"));
+                return;
+            }
+            var child = NewWindow();
+            try
+            {
+                child.OpenConnection(Cols, Rows, parent, request);
+                Add(child);
+            }
+            catch (InvalidOperationException e)
+            {
+                Debug.LogException(e);
+                Destroy(child.gameObject);
+                parent.Send(OpenRequest.Response(request.Id, "pass"));
+            }
+        }
+
         void Update()
         {
-            Animate();
+            foreach (var w in windows.ToArray())
+            {
+                // 閉じ始めた時点でラッパーに返事をして、親にフォーカスを戻す
+                if (w.Closing && replied.Add(w))
+                {
+                    if (w.Parent != null && !w.Parent.Closing)
+                        w.Parent.Send(OpenRequest.Response(w.Origin.Id, w.ExitCode.ToString()));
+                    else if (w.Parent == null)
+                        windows.ForEach(child => child.BeginClose());
+                    Restack();
+                }
+                if (w.Gone)
+                {
+                    windows.Remove(w);
+                    replied.Remove(w);
+                    Destroy(w.gameObject);
+                }
+            }
+            if (windows.Count == 0) Application.Quit();
 
             // ウィンドウ全体が余白つきで収まる距離にカメラを置く
             float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            float height = Mathf.Max(window.PixelSize.y, window.PixelSize.x / cam.aspect) * 1.34f;
+            float height = Mathf.Max(frameSize.y, frameSize.x / cam.aspect) * 1.34f;
             float distance = height * 0.5f / tan;
 
             // マウスの位置に合わせて視点を少し回り込ませる
@@ -51,47 +118,34 @@ namespace Holoterm
             cam.transform.SetPositionAndRotation(rotation * new Vector3(0, 0, -distance), rotation);
         }
 
-        void Animate()
-        {
-            openness = Mathf.MoveTowards(openness, window.Exited ? 0 : 1, Time.deltaTime / (window.Exited ? 0.35f : 0.7f));
-            if (window.Exited && openness <= 0) Application.Quit();
-
-            // 横線が伸びてから縦に開く。閉じるときは逆順
-            float wide = Mathf.SmoothStep(0, 1, openness / 0.45f);
-            float tall = Mathf.SmoothStep(0, 1, (openness - 0.45f) / 0.55f);
-            var t = window.transform;
-            t.localScale = new Vector3(wide, Mathf.Lerp(0.006f, 1, tall), 1);
-
-            // 漂う動き。文字が読みにくくならないよう小さく抑える
-            float time = Time.time;
-            t.localPosition = new Vector3(0, Mathf.Sin(time * 0.9f) * 7, 0);
-            t.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
-        }
-
         void OnGUI()
         {
-            if (window == null) return;
+            if (windows.Count == 0) return;
             var e = Event.current;
             if (e.isMouse || e.type == EventType.Repaint)
             {
                 var p = e.mousePosition;
-                bool inside = p.x >= 0 && p.y >= 0 && p.x <= Screen.width && p.y <= Screen.height;
-                mouse = inside ? new Vector2(p.x / Screen.width * 2 - 1, 1 - p.y / Screen.height * 2) : Vector2.zero;
+                bool inside = p.x >= 0 && p.y >= 0 && p.x <= UnityEngine.Screen.width && p.y <= UnityEngine.Screen.height;
+                mouse = inside ? new Vector2(p.x / UnityEngine.Screen.width * 2 - 1, 1 - p.y / UnityEngine.Screen.height * 2) : Vector2.zero;
             }
-            window.HandleKey(e);
+            Focused?.HandleKey(e);
         }
 
-        // 開発ビルドの動作確認用: -holotermType <コマンド> -holotermShot <png>
+        // 開発ビルドの動作確認用: -holotermType <入力> (複数可) -holotermShot <png> (複数可)
+        // 指定した順に 3 秒おきに実行し、最後に終了する
         IEnumerator DebugCapture()
         {
             var args = Environment.GetCommandLineArgs();
-            int shot = Array.IndexOf(args, "-holotermShot");
-            if (shot < 0 || shot + 1 >= args.Length) yield break;
-            yield return new WaitForSeconds(3);
-            int type = Array.IndexOf(args, "-holotermType");
-            if (type >= 0 && type + 1 < args.Length) window.Send(args[type + 1] + "\r");
-            yield return new WaitForSeconds(3);
-            ScreenCapture.CaptureScreenshot(args[shot + 1]);
+            if (Array.IndexOf(args, "-holotermShot") < 0) yield break;
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                bool type = args[i] == "-holotermType", shot = args[i] == "-holotermShot";
+                if (!type && !shot) continue;
+                yield return new WaitForSeconds(3);
+                if (type) Focused?.Send(args[i + 1].Length == 0 ? "\r" : args[i + 1]);
+                if (type && args[i + 1].Length > 0) Focused?.Send("\r");
+                if (shot) ScreenCapture.CaptureScreenshot(args[i + 1]);
+            }
             yield return new WaitForSeconds(2);
             Application.Quit();
         }

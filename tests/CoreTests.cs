@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text;
 using System.Threading;
 using Holoterm.Core;
@@ -76,9 +77,116 @@ static class CoreTests
         Feed(t, "ab\x1b[6n");
         Check("cursor report", "\x1b[1;3R", reply);
 
+        Requests();
         PtyRoundTrip();
+        Wrapper("/bin/zsh");
+        Wrapper("/bin/bash");
         Console.WriteLine($"{total - failed}/{total} passed");
         return failed == 0 ? 0 : 1;
+    }
+
+    static string Osc(string token, params string[] fields) =>
+        "7777;" + token + ";12;" + Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\0", fields) + "\0"));
+
+    static bool Opens(string name, params string[] args)
+    {
+        var fields = new System.Collections.Generic.List<string> { "/usr/bin/" + name, "/", "", "" };
+        fields.AddRange(args);
+        return OpenRequest.Parse(Osc("k", fields.ToArray()), "k").OpensShell();
+    }
+
+    static void Requests()
+    {
+        var r = OpenRequest.Parse(Osc("k", "/usr/bin/ssh", "/tmp", "/sock", "/bin", "-p", "22", "a b"), "k");
+        Check("request", "/usr/bin/ssh|/tmp|-p,22,a b|12", r.Path + "|" + r.WorkingDirectory + "|" + string.Join(",", r.Args) + "|" + r.Id);
+        Check("wrong token", null, OpenRequest.Parse(Osc("x", "/usr/bin/ssh", "/", "", "", "h"), "k"));
+        Check("empty token", null, OpenRequest.Parse(Osc("", "/usr/bin/ssh", "/", "", "", "h"), ""));
+        Check("other command", null, OpenRequest.Parse(Osc("k", "/bin/sh", "/", "", "", "-c"), "k"));
+        Check("broken base64", null, OpenRequest.Parse("7777;k;12;!!", "k"));
+
+        Check("ssh host", true, Opens("ssh", "host"));
+        Check("ssh options", true, Opens("ssh", "-v", "-p", "22", "-i", "key", "u@host"));
+        Check("ssh joined value", true, Opens("ssh", "-p22", "-oStrictHostKeyChecking=no", "host"));
+        Check("ssh option after host", true, Opens("ssh", "host", "-p", "22"));
+        Check("ssh command", false, Opens("ssh", "host", "ls", "-t"));
+        Check("ssh tty command", true, Opens("ssh", "-t", "host", "tmux", "a"));
+        Check("ssh forward only", false, Opens("ssh", "-fNL", "8080:localhost:80", "host"));
+        Check("ssh version", false, Opens("ssh", "-V"));
+        Check("ssh no args", false, Opens("ssh"));
+        Check("telnet host", true, Opens("telnet", "host", "23"));
+        Check("telnet no args", false, Opens("telnet"));
+
+        string osc = null;
+        var t = new Terminal(10, 4);
+        t.Osc += s => osc = s;
+        Feed(t, "\x1b]7777;a\x1b\\");
+        Check("osc event", "7777;a", osc);
+    }
+
+    // 実際のシェルにラッパーを入れ、偽の ssh で往復を確かめる
+    static void Wrapper(string shell)
+    {
+        var home = Path.Combine(Path.GetTempPath(), "holoterm test " + Guid.NewGuid().ToString("N"));
+        var bin = Path.Combine(home, "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, "ssh"), "#!/bin/sh\necho \"real:$*\"\n");
+        System.Diagnostics.Process.Start("/bin/chmod", "+x \"" + Path.Combine(bin, "ssh") + "\"").WaitForExit();
+        var rc = "PATH=\"$HOME/bin:$PATH\"\nPS1='$ '\nHISTFILE=/dev/null\n";
+        File.WriteAllText(Path.Combine(home, ".zshrc"), rc);
+        File.WriteAllText(Path.Combine(home, ".bash_profile"), rc);
+
+        var integration = new ShellIntegration(Path.Combine(home, "shell"));
+        var env = PtySession.BaseEnvironment();
+        env["HOME"] = home;
+        env.Remove("ZDOTDIR");
+        integration.Apply(env);
+
+        var t = new Terminal(200, 50);
+        OpenRequest request = null;
+        t.Osc += s => request = OpenRequest.Parse(s, integration.Token) ?? request;
+        using (var pty = PtySession.Start(shell, new[] { "-" + Path.GetFileName(shell) }, env, home, 200, 50))
+        {
+            Action<string> send = s => pty.Write(Encoding.UTF8.GetBytes(s));
+            var buf = new byte[4096];
+            Func<Func<bool>, bool> wait = done =>
+            {
+                for (int i = 0; i < 500 && !done(); i++)
+                {
+                    int n = pty.Read(buf);
+                    if (n > 0) t.Feed(buf, n);
+                    else Thread.Sleep(10);
+                }
+                return done();
+            };
+            Func<string> screen = () =>
+            {
+                var sb = new StringBuilder();
+                for (int y = 0; y < 50; y++) sb.AppendLine(t.Screen.LineText(y));
+                return sb.ToString();
+            };
+
+            wait(() => screen().Contains("$ "));
+            send("ssh -p 22 'my host'; echo code=$?\r");
+            Check(shell + " request", true, wait(() => request != null));
+            if (request == null) { Console.WriteLine(screen()); return; }
+            Check(shell + " args", "-p,22,my host", string.Join(",", request.Args));
+            Check(shell + " path", Path.Combine(bin, "ssh"), request.Path);
+            send(OpenRequest.Response(request.Id, "7"));
+            Check(shell + " exit code", true, wait(() => screen().Contains("code=7")));
+
+            request = null;
+            send("ssh host uptime\r");
+            wait(() => request != null);
+            if (request != null) send(OpenRequest.Response(request.Id, "pass"));
+            Check(shell + " passthrough", true, wait(() => screen().Contains("real:host uptime")));
+
+            request = null;
+            send("ssh piped | cat; echo token=[$HOLOTERM_TOKEN]\r");
+            Check(shell + " pipe bypass", true, wait(() => screen().Contains("real:piped")));
+            Check(shell + " token hidden", true, wait(() => screen().Contains("token=[]")));
+            Check(shell + " no request", null, request);
+        }
+        Directory.Delete(home, true);
     }
 
     static void PtyRoundTrip()
@@ -100,5 +208,8 @@ static class CoreTests
         Check("pty size", true, seen.ToString().Contains("24 80"));
         Check("pty output", true, seen.ToString().Contains("日本語42"));
         Check("pty exit detected", -1, n);
+        int? code = null;
+        for (int i = 0; i < 100 && code == null; i++) { code = pty.TryGetExitCode(); Thread.Sleep(10); }
+        Check("pty exit code", 0, code);
     }
 }

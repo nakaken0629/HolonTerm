@@ -1,5 +1,6 @@
 Shader "Holoterm/VertexColor"
 {
+    Properties { _Color ("Tint", Color) = (1, 1, 1, 1) }
     SubShader
     {
         Tags { "Queue" = "Transparent" "RenderType" = "Transparent" }
@@ -12,12 +13,13 @@ Shader "Holoterm/VertexColor"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            fixed4 _Color;
             struct v2f { float4 pos : SV_POSITION; fixed4 color : COLOR; };
             v2f vert(appdata_full v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.color = v.color;
+                o.color = v.color * _Color;
                 return o;
             }
             fixed4 frag(v2f i) : SV_Target { return i.color; }

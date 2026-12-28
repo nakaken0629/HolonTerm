@@ -51,6 +51,15 @@ int holopty_resize(int fd, int cols, int rows) {
     return ioctl(fd, TIOCSWINSZ, &ws);
 }
 
+// 終了コードを返す (シグナル終了は 128+番号)。まだ終了していなければ -1
+int holopty_wait(int pid) {
+    int status;
+    pid_t r = waitpid(pid, &status, WNOHANG);
+    if (r == 0) return -1;
+    if (r < 0) return 0;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
 void holopty_close(int fd, int pid) {
     close(fd);
     if (pid > 0) {

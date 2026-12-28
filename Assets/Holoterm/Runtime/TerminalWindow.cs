@@ -14,17 +14,57 @@ namespace Holoterm
         Terminal terminal;
         PtySession pty;
         Font font;
-        MeshLayer back, text;
+        MeshLayer back, text, hologram;
+        Material flat, glow;
+        string title;
+        float openness;        // 0: 閉じている / 1: 開ききった
+        float depth, depthGoal; // 手前から何枚目か
+        float startedAt;
+        bool ended, closing;
+        int exitCode;
         float cellWidth, cellHeight;
         int drawnVersion = -1;
         bool dirty = true, cursorBlinkOn = true;
         readonly byte[] buffer = new byte[16384];
 
         public Vector2 PixelSize { get; private set; }
-        public bool Exited { get; private set; }
+        public bool Closing => closing;
+        public bool Gone => closing && openness <= 0;
+        public int ExitCode => exitCode;
 
-        public void Open(int cols, int rows)
+        /// <summary>ラッパーからの接続通知。ローカルシェルのウィンドウだけが受け付ける。</summary>
+        public event System.Action<TerminalWindow, OpenRequest> OpenRequested;
+
+        /// <summary>このウィンドウを開かせた接続。ローカルシェルなら null。</summary>
+        public OpenRequest Origin { get; private set; }
+        public TerminalWindow Parent { get; private set; }
+
+        public void OpenLocalShell(int cols, int rows, ShellIntegration integration)
         {
+            title = "holoterm";
+            Build(cols, rows);
+            terminal.Osc += s =>
+            {
+                var request = OpenRequest.Parse(s, integration.Token);
+                if (request != null) OpenRequested?.Invoke(this, request);
+            };
+            pty = PtySession.StartLoginShell(cols, rows, integration);
+        }
+
+        /// <summary>接続先のウィンドウ。OSC は購読しないので、接続先からは何も起動できない。</summary>
+        public void OpenConnection(int cols, int rows, TerminalWindow parent, OpenRequest request)
+        {
+            Parent = parent;
+            Origin = request;
+            title = request.Title;
+            if (title.Length > cols - 2) title = title.Substring(0, cols - 2);
+            Build(cols, rows);
+            pty = request.Start(cols, rows);
+        }
+
+        void Build(int cols, int rows)
+        {
+            startedAt = Time.time;
             font = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Hiragino Sans" }, FontSize);
             font.RequestCharactersInTexture("M", FontSize);
             font.GetCharacterInfo('M', out var m, FontSize);
@@ -33,18 +73,36 @@ namespace Holoterm
             PixelSize = new Vector2(cols * cellWidth + Padding * 2, rows * cellHeight + Padding * 2 + TitleHeight);
             Font.textureRebuilt += OnFontRebuilt;
 
-            var flat = new Material(Resources.Load<Shader>("HolotermVertexColor"));
+            flat = new Material(Resources.Load<Shader>("HolotermVertexColor"));
             back = new MeshLayer(transform, "Back", flat, 0);
             text = new MeshLayer(transform, "Text", font.material, 1);
 
             BuildHologram();
 
             terminal = new Terminal(cols, rows);
-            terminal.Reply += Send;
-            pty = PtySession.StartLoginShell(cols, rows);
+            terminal.Reply += Write;
+            transform.localScale = Vector3.zero;
         }
 
-        public void Send(string s) => pty.Write(Encoding.UTF8.GetBytes(s));
+        void Write(string s) => pty.Write(Encoding.UTF8.GetBytes(s));
+
+        /// <summary>利用者からの入力。切断後の表示中は Enter で閉じる。</summary>
+        public void Send(string s)
+        {
+            if (!ended) Write(s);
+            else if (s == "\r") BeginClose();
+        }
+
+        public void BeginClose()
+        {
+            if (closing) return;
+            closing = true;
+            // 途中で閉じた場合は SIGHUP で切る
+            if (!ended) { pty.Dispose(); exitCode = 129; ended = true; }
+        }
+
+        /// <summary>手前から何枚目か (0 が最前面)。</summary>
+        public void SetDepth(int value) => depthGoal = value;
 
         void OnFontRebuilt(Font f)
         {
@@ -53,21 +111,70 @@ namespace Holoterm
 
         void Update()
         {
-            if (Exited) return;
-            // 大量出力で描画が止まらないよう、1 フレームの読み込み量を制限する
-            for (int i = 0; i < 64; i++)
-            {
-                int n = pty.Read(buffer);
-                if (n < 0) { Exited = true; return; }
-                if (n == 0) break;
-                terminal.Feed(buffer, n);
-            }
-            bool blink = Time.unscaledTime % 1f < 0.6f;
+            Animate();
+            if (!ended) ReadOutput();
+
+            bool blink = !ended && depthGoal == 0 && Time.unscaledTime % 1f < 0.6f;
             if (dirty || blink != cursorBlinkOn || terminal.Version != drawnVersion)
             {
                 cursorBlinkOn = blink;
                 Redraw();
             }
+        }
+
+        void ReadOutput()
+        {
+            // 大量出力で描画が止まらないよう、1 フレームの読み込み量を制限する
+            for (int i = 0; i < 64 && !closing; i++)
+            {
+                int n = pty.Read(buffer);
+                if (n == 0) return;
+                if (n < 0) { OnProcessEnd(); return; }
+                terminal.Feed(buffer, n);
+            }
+        }
+
+        void OnProcessEnd()
+        {
+            var code = pty.TryGetExitCode();
+            if (code == null) return; // 次のフレームで回収する
+            exitCode = code.Value;
+            ended = true;
+            pty.Dispose();
+
+            // 接続に失敗した場合は、エラーを読めるように開いたままにする。
+            // telnet は正常な切断でも 0 以外を返すので、すぐ終わった場合だけ
+            bool failed = Origin != null && (Origin.Name == "ssh"
+                ? exitCode == 255
+                : exitCode != 0 && Time.time - startedAt < 5);
+            if (!failed) { closing = true; return; }
+            var message = Encoding.UTF8.GetBytes($"\r\n\x1b[0;1;33m[接続終了 ({exitCode}) - Enter で閉じる]\x1b[0m");
+            terminal.Feed(message, message.Length);
+        }
+
+        void Animate()
+        {
+            openness = Mathf.MoveTowards(openness, closing ? 0 : 1, Time.deltaTime / (closing ? 0.35f : 0.7f));
+            depth = Mathf.Lerp(depth, depthGoal, 1 - Mathf.Exp(-9 * Time.deltaTime));
+
+            // 横線が伸びてから縦に開く。閉じるときは逆順
+            float wide = Mathf.SmoothStep(0, 1, openness / 0.45f);
+            float tall = Mathf.SmoothStep(0, 1, (openness - 0.45f) / 0.55f);
+            transform.localScale = new Vector3(wide, Mathf.Lerp(0.006f, 1, tall), 1);
+
+            // 漂う動き。文字が読みにくくならないよう小さく抑える。奥の窓は左上へ退く
+            float time = Time.time + depth * 1.7f;
+            transform.localPosition = new Vector3(-300 * depth, Mathf.Sin(time * 0.9f) * 7 + 215 * depth, 420 * depth);
+            transform.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
+
+            // 奥の窓は暗くする
+            float light = Mathf.Lerp(1, 0.4f, depth);
+            var tint = new Color(light, light, light, 1);
+            flat.color = glow.color = font.material.color = tint;
+            int order = 100 - Mathf.RoundToInt(depthGoal) * 10;
+            back.Renderer.sortingOrder = order;
+            text.Renderer.sortingOrder = order + 1;
+            hologram.Renderer.sortingOrder = order + 2;
         }
 
         void Redraw()
@@ -76,7 +183,7 @@ namespace Holoterm
             drawnVersion = terminal.Version;
             var screen = terminal.Screen;
 
-            var request = new StringBuilder("holoterm");
+            var request = new StringBuilder(title);
             for (int y = 0; y < terminal.Rows; y++)
                 for (int x = 0; x < terminal.Cols; x++)
                 {
@@ -110,7 +217,11 @@ namespace Holoterm
                 }
 
             float tx = left + Padding;
-            foreach (var c in "holoterm") { Glyph(c, tx, top - TitleHeight + 10, Palette.Accent); tx += cellWidth; }
+            foreach (var c in title)
+            {
+                Glyph(c, tx, top - TitleHeight + 10, Palette.Accent);
+                tx += cellWidth * CharWidth.Of(c);
+            }
 
             back.Apply();
             text.Apply();
@@ -135,8 +246,8 @@ namespace Holoterm
         /// <summary>本体の前後に置く飾り。奥行きの差で、傾いたときに立体に見える。</summary>
         void BuildHologram()
         {
-            var glow = new Material(Resources.Load<Shader>("HolotermGlow"));
-            var layer = new MeshLayer(transform, "Hologram", glow, 2);
+            glow = new Material(Resources.Load<Shader>("HolotermGlow"));
+            var layer = hologram = new MeshLayer(transform, "Hologram", glow, 2);
             float x = PixelSize.x / 2, y = PixelSize.y / 2;
 
             var bright = new Color32(0, 240, 255, 230);
@@ -173,11 +284,12 @@ namespace Holoterm
 
         public void HandleKey(Event e)
         {
-            if (Exited || e.type != EventType.KeyDown) return;
+            if (closing || e.type != EventType.KeyDown) return;
 
             if (e.command)
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
+                else if (e.keyCode == KeyCode.W && Parent != null) BeginClose();
                 return;
             }
 

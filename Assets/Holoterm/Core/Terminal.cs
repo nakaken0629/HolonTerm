@@ -20,6 +20,11 @@ namespace Holoterm.Core
         /// <summary>端末からシェルへの応答。</summary>
         public event Action<string> Reply;
 
+        /// <summary>OSC の中身 (ESC ] と終端を除く)。</summary>
+        public event Action<string> Osc;
+
+        readonly StringBuilder osc = new StringBuilder();
+
         readonly Screen main, alt;
         Style style = Style.Plain;
         int top, bottom;
@@ -68,9 +73,17 @@ namespace Holoterm.Core
         {
             if (state == State.Osc || state == State.OscEscape)
             {
-                // タイトル等の OSC は読み捨てる
-                if (c == 7 || (state == State.OscEscape && c == '\\')) state = State.Ground;
-                else state = c == 27 ? State.OscEscape : State.Osc;
+                if (c == 7 || (state == State.OscEscape && c == '\\'))
+                {
+                    state = State.Ground;
+                    Osc?.Invoke(osc.ToString());
+                }
+                else if (c == 27) state = State.OscEscape;
+                else
+                {
+                    state = State.Osc;
+                    if (osc.Length < 65536) osc.Append(char.ConvertFromUtf32(c));
+                }
                 return;
             }
             if (c == 27) { state = State.Escape; return; }
@@ -106,7 +119,7 @@ namespace Holoterm.Core
             switch (c)
             {
                 case '[': state = State.Csi; csi.Clear(); break;
-                case ']': state = State.Osc; break;
+                case ']': state = State.Osc; osc.Clear(); break;
                 case '(': case ')': case '#': state = State.EscapeIntermediate; break;
                 case '7': SaveCursor(); break;
                 case '8': RestoreCursor(); break;

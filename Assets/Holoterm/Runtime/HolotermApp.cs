@@ -9,11 +9,18 @@ namespace Holoterm
 {
     public sealed class HolotermApp : MonoBehaviour
     {
-        const int Cols = 100, Rows = 30;
+        const float Margin = 1.25f; // ウィンドウの外に背景を見せる余白
+        const float ResizeDelay = 0.15f;
 
         /// <summary>開いた順。末尾が最前面でフォーカスを持つ。</summary>
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
-        Vector2 frameSize;
+        Vector2Int grid;
+        float zoom = 1;           // Cmd +/- で変える文字の倍率
+        Vector2Int screenSize;
+        float resizeAt = -1;
+        string composition = "";
+        bool composing;           // このフレームか直前のフレームで変換中
+        string debugComposition;
         readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
         Camera cam;
         Vector2 look, mouse; // 画面中央を 0 とした -1..1
@@ -39,10 +46,12 @@ namespace Holoterm
 
             var integration = new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell"));
             var root = NewWindow();
-            root.OpenLocalShell(Cols, Rows, integration);
+            screenSize = new Vector2Int(UnityEngine.Screen.width, UnityEngine.Screen.height);
+            grid = CurrentGrid();
+            Input.imeCompositionMode = IMECompositionMode.On;
+            root.OpenLocalShell(grid.x, grid.y, integration);
             root.OpenRequested += OnOpenRequested;
             Add(root);
-            frameSize = root.PixelSize;
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
         }
@@ -74,7 +83,7 @@ namespace Holoterm
             var child = NewWindow();
             try
             {
-                child.OpenConnection(Cols, Rows, parent, request);
+                child.OpenConnection(grid.x, grid.y, parent, request);
                 Add(child);
             }
             catch (InvalidOperationException e)
@@ -85,8 +94,64 @@ namespace Holoterm
             }
         }
 
+        // 画面の 1 ピクセルがメッシュの何単位か。Retina 以外では文字を小さめにする
+        float UnitsPerPixel => 1 / (zoom * (UnityEngine.Screen.dpi > 150 ? 0.8f : 0.5f));
+
+        Vector2 ViewSize => new Vector2(UnityEngine.Screen.width, UnityEngine.Screen.height) * UnitsPerPixel;
+
+        Vector2Int CurrentGrid() => TerminalWindow.GridFor(ViewSize / Margin);
+
+        void FollowScreenSize()
+        {
+            var size = new Vector2Int(UnityEngine.Screen.width, UnityEngine.Screen.height);
+            if (size != screenSize)
+            {
+                screenSize = size;
+                resizeAt = Time.unscaledTime + ResizeDelay; // ドラッグ中は何度も変えない
+            }
+            if (resizeAt < 0 || Time.unscaledTime < resizeAt) return;
+            resizeAt = -1;
+            grid = CurrentGrid();
+            foreach (var w in windows) w.Resize(grid.x, grid.y);
+        }
+
+        void SetZoom(float value)
+        {
+            zoom = Mathf.Clamp(value, 0.5f, 2.5f);
+            resizeAt = Time.unscaledTime;
+        }
+
+        bool HandleZoom(Event e)
+        {
+            if (e.type != EventType.KeyDown || !e.command) return false;
+            switch (e.keyCode)
+            {
+                // JIS キーボードの + は ; のキー
+                case KeyCode.Equals: case KeyCode.Plus: case KeyCode.Semicolon: case KeyCode.KeypadPlus: SetZoom(zoom * 1.1f); return true;
+                case KeyCode.Minus: case KeyCode.KeypadMinus: SetZoom(zoom / 1.1f); return true;
+                case KeyCode.Alpha0: case KeyCode.Keypad0: SetZoom(1); return true;
+                default: return false;
+            }
+        }
+
+        void UpdateComposition()
+        {
+            var next = debugComposition ?? Input.compositionString;
+            composing = next.Length > 0 || composition.Length > 0;
+            composition = next;
+
+            var focused = Focused;
+            foreach (var w in windows) w.SetPreedit(w == focused ? composition : "");
+            if (focused == null) return;
+            var p = cam.WorldToScreenPoint(focused.CursorWorldPosition);
+            Input.compositionCursorPos = new Vector2(p.x, UnityEngine.Screen.height - p.y);
+        }
+
         void Update()
         {
+            FollowScreenSize();
+            UpdateComposition();
+
             foreach (var w in windows.ToArray())
             {
                 // 閉じ始めた時点でラッパーに返事をして、親にフォーカスを戻す
@@ -109,7 +174,9 @@ namespace Holoterm
 
             // ウィンドウ全体が余白つきで収まる距離にカメラを置く
             float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            float height = Mathf.Max(frameSize.y, frameSize.x / cam.aspect) * 1.34f;
+            // 画面に合わせて桁数を決めるので、通常は 1 単位の表示サイズが一定になる
+            var frame = Focused != null ? Focused.PixelSize : windows.Count > 0 ? windows[0].PixelSize : ViewSize;
+            float height = Mathf.Max(ViewSize.y, Mathf.Max(frame.y, frame.x / cam.aspect) * 1.1f);
             float distance = height * 0.5f / tan;
 
             // マウスの位置に合わせて視点を少し回り込ませる
@@ -128,10 +195,11 @@ namespace Holoterm
                 bool inside = p.x >= 0 && p.y >= 0 && p.x <= UnityEngine.Screen.width && p.y <= UnityEngine.Screen.height;
                 mouse = inside ? new Vector2(p.x / UnityEngine.Screen.width * 2 - 1, 1 - p.y / UnityEngine.Screen.height * 2) : Vector2.zero;
             }
-            Focused?.HandleKey(e);
+            if (!HandleZoom(e)) Focused?.HandleKey(e, composing);
         }
 
-        // 開発ビルドの動作確認用: -holotermType <入力> (複数可) -holotermShot <png> (複数可)
+        // 開発ビルドの動作確認用: -holotermType <入力> -holotermShot <png>
+        // -holotermScroll <行数> -holotermZoom <倍率> -holotermSize <幅x高さ> -holotermCompose <変換中の文字>
         // 指定した順に 3 秒おきに実行し、最後に終了する
         IEnumerator DebugCapture()
         {
@@ -139,12 +207,24 @@ namespace Holoterm
             if (Array.IndexOf(args, "-holotermShot") < 0) yield break;
             for (int i = 0; i + 1 < args.Length; i++)
             {
-                bool type = args[i] == "-holotermType", shot = args[i] == "-holotermShot";
-                if (!type && !shot) continue;
+                string key = args[i], value = args[i + 1];
+                if (!key.StartsWith("-holoterm")) continue;
                 yield return new WaitForSeconds(3);
-                if (type) Focused?.Send(args[i + 1].Length == 0 ? "\r" : args[i + 1]);
-                if (type && args[i + 1].Length > 0) Focused?.Send("\r");
-                if (shot) ScreenCapture.CaptureScreenshot(args[i + 1]);
+                switch (key)
+                {
+                    case "-holotermType":
+                        if (value.Length > 0) Focused?.Send(value);
+                        Focused?.Send("\r");
+                        break;
+                    case "-holotermShot": ScreenCapture.CaptureScreenshot(value); break;
+                    case "-holotermScroll": Focused?.Scroll(float.Parse(value)); break;
+                    case "-holotermZoom": SetZoom(float.Parse(value)); break;
+                    case "-holotermCompose": debugComposition = value; break;
+                    case "-holotermSize":
+                        var wh = value.Split('x');
+                        UnityEngine.Screen.SetResolution(int.Parse(wh[0]), int.Parse(wh[1]), false);
+                        break;
+                }
             }
             yield return new WaitForSeconds(2);
             Application.Quit();

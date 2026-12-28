@@ -11,6 +11,8 @@ namespace Holoterm
         const float Padding = 18;
         const float TitleHeight = 40;
 
+        static float cellWidth, cellHeight;
+
         Terminal terminal;
         PtySession pty;
         Font font;
@@ -22,7 +24,10 @@ namespace Holoterm
         float startedAt;
         bool ended, closing;
         int exitCode;
-        float cellWidth, cellHeight;
+        int scrollOffset;      // 何行さかのぼって表示しているか
+        float scrollRemainder;
+        long historySeen;
+        string preedit = "";
         int drawnVersion = -1;
         bool dirty = true, cursorBlinkOn = true;
         readonly byte[] buffer = new byte[16384];
@@ -38,6 +43,77 @@ namespace Holoterm
         /// <summary>このウィンドウを開かせた接続。ローカルシェルなら null。</summary>
         public OpenRequest Origin { get; private set; }
         public TerminalWindow Parent { get; private set; }
+
+        static void Measure()
+        {
+            if (cellWidth > 0) return;
+            var probe = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Hiragino Sans" }, FontSize);
+            probe.RequestCharactersInTexture("M", FontSize);
+            probe.GetCharacterInfo('M', out var m, FontSize);
+            cellWidth = m.advance;
+            cellHeight = Mathf.Round(FontSize * 1.25f);
+        }
+
+        static Vector2 FrameSize(int cols, int rows) =>
+            new Vector2(cols * cellWidth + Padding * 2, rows * cellHeight + Padding * 2 + TitleHeight);
+
+        /// <summary>指定の大きさ (メッシュの単位) に収まる桁数と行数。</summary>
+        public static Vector2Int GridFor(Vector2 area)
+        {
+            Measure();
+            return new Vector2Int(
+                Mathf.Clamp(Mathf.FloorToInt((area.x - Padding * 2) / cellWidth), 20, 400),
+                Mathf.Clamp(Mathf.FloorToInt((area.y - Padding * 2 - TitleHeight) / cellHeight), 5, 150));
+        }
+
+        public void Resize(int cols, int rows)
+        {
+            if (cols == terminal.Cols && rows == terminal.Rows) return;
+            terminal.Resize(cols, rows);
+            pty.Resize(cols, rows); // シェルには SIGWINCH が届く
+            PixelSize = FrameSize(cols, rows);
+            historySeen = terminal.HistoryPushed;
+            scrollOffset = 0;
+            DrawHologram();
+            dirty = true;
+        }
+
+        /// <summary>正で過去へ、負で現在へ。全画面アプリでは矢印キーとして送る。</summary>
+        public void Scroll(float lines)
+        {
+            scrollRemainder += lines;
+            int n = (int)scrollRemainder;
+            if (n == 0) return;
+            scrollRemainder -= n;
+            if (terminal.AlternateScreen)
+            {
+                for (int i = 0; i < Mathf.Abs(n); i++) Send(Special(n > 0 ? KeyCode.UpArrow : KeyCode.DownArrow, false));
+                return;
+            }
+            SetScroll(scrollOffset + n);
+        }
+
+        void SetScroll(int value)
+        {
+            value = Mathf.Clamp(value, 0, terminal.HistoryCount);
+            if (value == scrollOffset) return;
+            scrollOffset = value;
+            dirty = true;
+        }
+
+        /// <summary>日本語入力の変換中の文字列。カーソル位置に重ねて表示する。</summary>
+        public void SetPreedit(string value)
+        {
+            if (value == preedit) return;
+            preedit = value;
+            if (value.Length > 0) SetScroll(0);
+            dirty = true;
+        }
+
+        /// <summary>カーソルの左下の位置 (ワールド座標)。変換候補の表示位置に使う。</summary>
+        public Vector3 CursorWorldPosition => transform.TransformPoint(new Vector3(
+            -PixelSize.x / 2 + Padding + terminal.CursorX * cellWidth,
+            PixelSize.y / 2 - TitleHeight - Padding - (terminal.CursorY + 1) * cellHeight));
 
         public void OpenLocalShell(int cols, int rows, ShellIntegration integration)
         {
@@ -57,7 +133,6 @@ namespace Holoterm
             Parent = parent;
             Origin = request;
             title = request.Title;
-            if (title.Length > cols - 2) title = title.Substring(0, cols - 2);
             Build(cols, rows);
             pty = request.Start(cols, rows);
         }
@@ -66,18 +141,17 @@ namespace Holoterm
         {
             startedAt = Time.time;
             font = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Hiragino Sans" }, FontSize);
-            font.RequestCharactersInTexture("M", FontSize);
-            font.GetCharacterInfo('M', out var m, FontSize);
-            cellWidth = m.advance;
-            cellHeight = Mathf.Round(FontSize * 1.25f);
-            PixelSize = new Vector2(cols * cellWidth + Padding * 2, rows * cellHeight + Padding * 2 + TitleHeight);
+            Measure();
+            PixelSize = FrameSize(cols, rows);
             Font.textureRebuilt += OnFontRebuilt;
 
             flat = new Material(Resources.Load<Shader>("HolotermVertexColor"));
             back = new MeshLayer(transform, "Back", flat, 0);
             text = new MeshLayer(transform, "Text", font.material, 1);
 
-            BuildHologram();
+            glow = new Material(Resources.Load<Shader>("HolotermGlow"));
+            hologram = new MeshLayer(transform, "Hologram", glow, 2);
+            DrawHologram();
 
             terminal = new Terminal(cols, rows);
             terminal.Reply += Write;
@@ -113,6 +187,12 @@ namespace Holoterm
         {
             Animate();
             if (!ended) ReadOutput();
+
+            long pushed = terminal.HistoryPushed;
+            if (scrollOffset > 0) SetScroll(scrollOffset + (int)(pushed - historySeen));
+            historySeen = pushed;
+            if (terminal.AlternateScreen) SetScroll(0);
+            scrollOffset = Mathf.Min(scrollOffset, terminal.HistoryCount);
 
             bool blink = !ended && depthGoal == 0 && Time.unscaledTime % 1f < 0.6f;
             if (dirty || blink != cursorBlinkOn || terminal.Version != drawnVersion)
@@ -181,13 +261,11 @@ namespace Holoterm
         {
             dirty = false;
             drawnVersion = terminal.Version;
-            var screen = terminal.Screen;
-
-            var request = new StringBuilder(title);
+            var request = new StringBuilder(title).Append(preedit).Append("▲0123456789");
             for (int y = 0; y < terminal.Rows; y++)
                 for (int x = 0; x < terminal.Cols; x++)
                 {
-                    int ch = screen[x, y].Ch;
+                    int ch = terminal.ViewCell(x, y, scrollOffset).Ch;
                     if (ch > ' ' && ch <= 0xffff) request.Append((char)ch);
                 }
             font.RequestCharactersInTexture(request.ToString(), FontSize);
@@ -201,9 +279,9 @@ namespace Holoterm
             for (int y = 0; y < terminal.Rows; y++)
                 for (int x = 0; x < terminal.Cols; x++)
                 {
-                    var cell = screen[x, y];
+                    var cell = terminal.ViewCell(x, y, scrollOffset);
                     var style = cell.Style;
-                    bool cursor = terminal.CursorVisible && cursorBlinkOn && x == terminal.CursorX && y == terminal.CursorY;
+                    bool cursor = scrollOffset == 0 && preedit.Length == 0 && terminal.CursorVisible && cursorBlinkOn && x == terminal.CursorX && y == terminal.CursorY;
                     var fg = Palette.Resolve(style.Fg, Palette.Foreground);
                     var bg = Palette.Resolve(style.Bg, Palette.Background);
                     bool inverse = (style.Flags & CellFlags.Inverse) != 0;
@@ -213,18 +291,70 @@ namespace Holoterm
                     float x0 = originX + x * cellWidth, y1 = originY - y * cellHeight, y0 = y1 - cellHeight;
                     if (cursor || inverse || style.Bg != Style.Default) back.Rect(x0, y0, x0 + cellWidth, y1, bg);
                     if ((style.Flags & CellFlags.Underline) != 0) back.Rect(x0, y0 + 2, x0 + cellWidth, y0 + 4, fg);
-                    if (cell.Ch > ' ') Glyph(cell.Ch, x0, y1 - FontSize * 0.98f, fg);
+                    if (cell.Ch > ' ' && !UnderPreedit(x, y)) Glyph(cell.Ch, x0, y1 - FontSize * 0.98f, fg);
                 }
 
-            float tx = left + Padding;
-            foreach (var c in title)
-            {
-                Glyph(c, tx, top - TitleHeight + 10, Palette.Accent);
-                tx += cellWidth * CharWidth.Of(c);
-            }
+            DrawTitle(left, top);
+            if (scrollOffset > 0) DrawScrollBar(originY);
+            if (preedit.Length > 0) DrawPreedit(originX, originY);
 
             back.Apply();
             text.Apply();
+        }
+
+        bool UnderPreedit(int x, int y)
+        {
+            if (preedit.Length == 0 || y != terminal.CursorY) return false;
+            int width = 0;
+            foreach (var c in preedit) width += CharWidth.Of(c);
+            int from = Mathf.Max(0, Mathf.Min(terminal.CursorX, terminal.Cols - width));
+            return x >= from && x < from + width;
+        }
+
+        void DrawTitle(float left, float top)
+        {
+            float x = left + Padding, baseline = top - TitleHeight + 10;
+            string mark = scrollOffset > 0 ? "▲" + scrollOffset : "";
+            float limit = -left - Padding - (mark.Length + 1) * cellWidth;
+            foreach (var c in title)
+            {
+                float width = cellWidth * CharWidth.Of(c);
+                if (x + width > limit) break;
+                Glyph(c, x, baseline, Palette.Accent);
+                x += width;
+            }
+            x = -left - Padding - mark.Length * cellWidth;
+            foreach (var c in mark) { Glyph(c, x, baseline, Palette.Accent); x += cellWidth; }
+        }
+
+        void DrawScrollBar(float originY)
+        {
+            float height = terminal.Rows * cellHeight;
+            float total = terminal.HistoryCount + terminal.Rows;
+            float thumb = Mathf.Max(20, height * terminal.Rows / total);
+            float y0 = originY - height + (height - thumb) * scrollOffset / terminal.HistoryCount;
+            float x1 = PixelSize.x / 2 - 6;
+            back.Rect(x1 - 5, y0, x1, y0 + thumb, Palette.Accent);
+        }
+
+        void DrawPreedit(float originX, float originY)
+        {
+            // 右端を超える場合は左へ寄せ、画面幅より長ければ末尾を表示する
+            int start = 0, total = 0;
+            foreach (var c in preedit) total += CharWidth.Of(c);
+            while (total > terminal.Cols) total -= CharWidth.Of(preedit[start++]);
+
+            float x = originX + Mathf.Min(terminal.CursorX, terminal.Cols - total) * cellWidth;
+            float y1 = originY - terminal.CursorY * cellHeight, y0 = y1 - cellHeight;
+            var background = new Color32(30, 60, 100, 255);
+            for (int i = start; i < preedit.Length; i++)
+            {
+                float width = cellWidth * CharWidth.Of(preedit[i]);
+                back.Rect(x, y0, x + width, y1, background);
+                back.Rect(x, y0 + 2, x + width, y0 + 4, Palette.Accent);
+                Glyph(preedit[i], x, y1 - FontSize * 0.98f, Palette.Foreground);
+                x += width;
+            }
         }
 
         void DrawFrame(float left, float top)
@@ -244,10 +374,10 @@ namespace Holoterm
         }
 
         /// <summary>本体の前後に置く飾り。奥行きの差で、傾いたときに立体に見える。</summary>
-        void BuildHologram()
+        void DrawHologram()
         {
-            glow = new Material(Resources.Load<Shader>("HolotermGlow"));
-            var layer = hologram = new MeshLayer(transform, "Hologram", glow, 2);
+            var layer = hologram;
+            layer.Clear();
             float x = PixelSize.x / 2, y = PixelSize.y / 2;
 
             var bright = new Color32(0, 240, 255, 230);
@@ -282,33 +412,57 @@ namespace Holoterm
                 g.uvBottomLeft, g.uvTopLeft, g.uvTopRight, g.uvBottomRight, color);
         }
 
-        public void HandleKey(Event e)
+        /// <param name="composing">日本語入力の変換中。確定や候補選択のキーをシェルに送らない。</param>
+        public void HandleKey(Event e, bool composing)
         {
-            if (closing || e.type != EventType.KeyDown) return;
+            if (closing) return;
+            if (e.type == EventType.ScrollWheel) { Scroll(-e.delta.y); return; }
+            if (e.type != EventType.KeyDown) return;
 
             if (e.command)
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
                 else if (e.keyCode == KeyCode.W && Parent != null) BeginClose();
+                else if (e.keyCode == KeyCode.UpArrow) Scroll(terminal.Rows - 1);
+                else if (e.keyCode == KeyCode.DownArrow) Scroll(1 - terminal.Rows);
                 return;
             }
 
-            var seq = Special(e.keyCode, e.shift);
-            if (seq != null) Send(seq);
+            if (e.shift && (e.keyCode == KeyCode.PageUp || e.keyCode == KeyCode.PageDown))
+            {
+                Scroll((e.keyCode == KeyCode.PageUp ? 1 : -1) * (terminal.Rows - 1));
+                return;
+            }
+
+            var seq = composing ? null : Special(e.keyCode, e.shift);
+            if (seq != null) Type(seq);
+            else if (composing)
+            {
+                // 確定した文字だけを受け取る。keyCode 側の操作は入力メソッドのもの
+                char c = e.character;
+                if (c > ' ' && c != 127 && (c < 0xf700 || c > 0xf8ff)) Type(c.ToString());
+            }
             else if (e.control)
             {
-                if (e.keyCode >= KeyCode.A && e.keyCode <= KeyCode.Z) Send(((char)(e.keyCode - KeyCode.A + 1)).ToString());
-                else if (e.keyCode == KeyCode.Space) Send("\0");
-                else if (e.keyCode == KeyCode.LeftBracket) Send("\x1b");
-                else if (e.keyCode == KeyCode.Backslash) Send("\x1c");
-                else if (e.keyCode == KeyCode.RightBracket) Send("\x1d");
+                if (e.keyCode >= KeyCode.A && e.keyCode <= KeyCode.Z) Type(((char)(e.keyCode - KeyCode.A + 1)).ToString());
+                else if (e.keyCode == KeyCode.Space) Type("\0");
+                else if (e.keyCode == KeyCode.LeftBracket) Type("\x1b");
+                else if (e.keyCode == KeyCode.Backslash) Type("\x1c");
+                else if (e.keyCode == KeyCode.RightBracket) Type("\x1d");
             }
             else
             {
                 char c = e.character;
                 // 制御文字と macOS のファンクションキー領域は keyCode 側で処理済み
-                if (c >= ' ' && c != 127 && (c < 0xf700 || c > 0xf8ff)) Send(c.ToString());
+                if (c >= ' ' && c != 127 && (c < 0xf700 || c > 0xf8ff)) Type(c.ToString());
             }
+        }
+
+        // キー入力したら現在の行に戻る
+        void Type(string s)
+        {
+            SetScroll(0);
+            Send(s);
         }
 
         string Special(KeyCode key, bool shift)
@@ -339,7 +493,7 @@ namespace Holoterm
             s = s.Replace("\r\n", "\r").Replace('\n', '\r');
             // 貼り付け内容で bracketed paste を抜けられないよう ESC を除く
             if (terminal.BracketedPaste) s = "\x1b[200~" + s.Replace("\x1b", "") + "\x1b[201~";
-            Send(s);
+            Type(s);
         }
 
         void OnDestroy()

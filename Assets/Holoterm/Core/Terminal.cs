@@ -7,8 +7,24 @@ namespace Holoterm.Core
     /// <summary>VT100 / xterm の主要なシーケンスを解釈して画面を更新する。</summary>
     public sealed class Terminal
     {
-        public int Cols { get; }
-        public int Rows { get; }
+        public int Cols { get; private set; }
+        public int Rows { get; private set; }
+
+        const int HistoryLimit = 5000;
+        readonly List<Cell[]> history = new List<Cell[]>();
+        public int HistoryCount => history.Count;
+        /// <summary>これまでに履歴へ送った行数。表示位置を固定するのに使う。</summary>
+        public long HistoryPushed { get; private set; }
+        public bool AlternateScreen => Screen == alt;
+
+        /// <summary>offset 行だけ過去にさかのぼって表示したときの (x, y) のセル。</summary>
+        public Cell ViewCell(int x, int y, int offset)
+        {
+            int row = y - offset;
+            if (row >= 0) return Screen[x, row];
+            var line = history[history.Count + row];
+            return x < line.Length ? line[x] : new Cell { Ch = ' ', Style = Style.Plain };
+        }
         public Screen Screen { get; private set; }
         public int CursorX { get; private set; }
         public int CursorY { get; private set; }
@@ -47,6 +63,49 @@ namespace Holoterm.Core
             Screen = main;
             bottom = rows - 1;
             savedMain = savedAlt = (0, 0, Style.Plain);
+        }
+
+        void PushHistory(Cell[] line)
+        {
+            history.Add(line);
+            HistoryPushed++;
+            // 1 行ごとに詰め直さないよう、まとめて捨てる
+            if (history.Count > HistoryLimit + 500) history.RemoveRange(0, history.Count - HistoryLimit);
+        }
+
+        /// <summary>通常画面の一番上からあふれる行は履歴に残す。</summary>
+        void ScrollUp(int n)
+        {
+            if (Screen == main && top == 0)
+                for (int y = 0; y < Math.Min(n, bottom + 1); y++) PushHistory(main.Line(y));
+            Screen.Scroll(top, bottom, n, style);
+        }
+
+        public void Resize(int cols, int rows)
+        {
+            if (cols == Cols && rows == Rows) return;
+            bool onAlt = Screen == alt;
+            int mainY = onAlt ? savedMain.y : CursorY;
+
+            // 縮むときはカーソル行が残るように上を履歴へ送り、広がるときは履歴から戻す
+            int drop = Math.Max(0, mainY - (rows - 1));
+            for (int y = 0; y < drop; y++) PushHistory(main.Line(y));
+            int pull = drop == 0 ? Math.Max(0, Math.Min(rows - Rows, history.Count)) : 0;
+            var restored = history.GetRange(history.Count - pull, pull);
+            history.RemoveRange(history.Count - pull, pull);
+            HistoryPushed -= pull;
+
+            main.Resize(cols, rows, drop, restored);
+            alt.Resize(cols, rows, 0, new List<Cell[]>());
+
+            int shift = pull - drop;
+            savedMain.y = Math.Max(0, savedMain.y + shift);
+            Cols = cols;
+            Rows = rows;
+            top = 0;
+            bottom = rows - 1;
+            MoveTo(CursorX, onAlt ? CursorY : CursorY + shift);
+            Version++;
         }
 
         public void Feed(byte[] data, int length)
@@ -162,7 +221,7 @@ namespace Holoterm.Core
         void LineFeed()
         {
             wrapPending = false;
-            if (CursorY == bottom) Screen.Scroll(top, bottom, 1, style);
+            if (CursorY == bottom) ScrollUp(1);
             else if (CursorY < Rows - 1) CursorY++;
         }
 
@@ -216,7 +275,7 @@ namespace Holoterm.Core
                 case '@': Screen.ShiftChars(CursorY, CursorX, n, style); break;
                 case 'P': Screen.ShiftChars(CursorY, CursorX, -n, style); break;
                 case 'X': Screen.Erase(CursorY, CursorX, CursorX + n, style); break;
-                case 'S': Screen.Scroll(top, bottom, n, style); break;
+                case 'S': ScrollUp(n); break;
                 case 'T': Screen.Scroll(top, bottom, -n, style); break;
                 case 'm': Sgr(p); break;
                 case 'n':
@@ -238,6 +297,7 @@ namespace Holoterm.Core
             if (mode == 0) { EraseLine(0); for (int y = CursorY + 1; y < Rows; y++) Screen.Erase(y, 0, Cols, style); }
             else if (mode == 1) { EraseLine(1); for (int y = 0; y < CursorY; y++) Screen.Erase(y, 0, Cols, style); }
             else if (mode == 2) for (int y = 0; y < Rows; y++) Screen.Erase(y, 0, Cols, style);
+            else if (mode == 3) history.Clear();
         }
 
         void EraseLine(int mode)

@@ -77,12 +77,66 @@ static class CoreTests
         Feed(t, "ab\x1b[6n");
         Check("cursor report", "\x1b[1;3R", reply);
 
+        HistoryAndResize();
         Requests();
         PtyRoundTrip();
         Wrapper("/bin/zsh");
         Wrapper("/bin/bash");
         Console.WriteLine($"{total - failed}/{total} passed");
         return failed == 0 ? 0 : 1;
+    }
+
+    static string View(Terminal t, int offset)
+    {
+        var rows = new string[t.Rows];
+        for (int y = 0; y < t.Rows; y++)
+        {
+            var sb = new StringBuilder();
+            for (int x = 0; x < t.Cols; x++) sb.Append((char)t.ViewCell(x, y, offset).Ch);
+            rows[y] = sb.ToString().TrimEnd();
+        }
+        return string.Join("|", rows);
+    }
+
+    static void HistoryAndResize()
+    {
+        var t = New("1\r\n2\r\n3\r\n4\r\n5\r\n6");
+        Check("history count", 2, t.HistoryCount);
+        Check("view bottom", "3|4|5|6", View(t, 0));
+        Check("view back", "1|2|3|4", View(t, 2));
+        Feed(t, "\x1b[3J");
+        Check("history cleared", 0, t.HistoryCount);
+        Check("screen kept", "3|4|5|6", View(t, 0));
+
+        Check("no history on alt", 0, New("\x1b[?1049h1\r\n2\r\n3\r\n4\r\n5").HistoryCount);
+        Check("no history in region", 0, New("\x1b[2;4r\x1b[4;1H\n\n").HistoryCount);
+        Check("no history on delete line", 0, New("1\r\n2\x1b[H\x1b[M").HistoryCount);
+
+        t = New("1\r\n2\r\n3\r\n4");
+        t.Resize(10, 2);
+        Check("shrink rows", "3|4", View(t, 0));
+        Check("shrink history", 2, t.HistoryCount);
+        Check("shrink cursor", "1,1", t.CursorX + "," + t.CursorY);
+        t.Resize(10, 4);
+        Check("grow rows", "1|2|3|4", View(t, 0));
+        Check("grow cursor", "1,3", t.CursorX + "," + t.CursorY);
+
+        t = New("abcdefgh");
+        t.Resize(4, 4);
+        Check("narrow", "abcd", t.Screen.LineText(0));
+        Check("narrow cursor", 3, t.CursorX);
+        t.Resize(10, 4);
+        Check("widen restores", "abcdefgh", t.Screen.LineText(0));
+        t.Resize(4, 4);
+        Feed(t, "\x1b[2J");
+        t.Resize(10, 4);
+        Check("clear removes hidden", "", t.Screen.LineText(0));
+
+        t = New("main\x1b[?1049halt");
+        t.Resize(20, 6);
+        Feed(t, "\x1b[?1049l");
+        Check("resize on alt keeps main", "main", t.Screen.LineText(0));
+        Check("resize on alt cursor", "4,0", t.CursorX + "," + t.CursorY);
     }
 
     static string Osc(string token, params string[] fields) =>
@@ -195,6 +249,8 @@ static class CoreTests
         var t = new Terminal(80, 24);
         using var pty = PtySession.StartLoginShell(80, 24);
         t.Reply += r => pty.Write(Encoding.UTF8.GetBytes(r));
+        pty.Resize(91, 33);
+        t.Resize(91, 33);
         pty.Write(Encoding.UTF8.GetBytes("clear; stty size; echo 日本語$((6*7)); exit\n"));
         var buf = new byte[4096];
         var seen = new StringBuilder();
@@ -204,8 +260,8 @@ static class CoreTests
             if (n == 0) { Thread.Sleep(10); continue; }
             t.Feed(buf, n);
         }
-        for (int y = 0; y < 24; y++) seen.AppendLine(t.Screen.LineText(y));
-        Check("pty size", true, seen.ToString().Contains("24 80"));
+        for (int y = 0; y < 33; y++) seen.AppendLine(t.Screen.LineText(y));
+        Check("pty size", true, seen.ToString().Contains("33 91"));
         Check("pty output", true, seen.ToString().Contains("日本語42"));
         Check("pty exit detected", -1, n);
         int? code = null;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Holoterm.Core
 {
@@ -24,8 +25,8 @@ namespace Holoterm.Core
 
     public sealed class Screen
     {
-        public int Cols { get; }
-        public int Rows { get; }
+        public int Cols { get; private set; }
+        public int Rows { get; private set; }
         Cell[][] lines;
 
         public Screen(int cols, int rows)
@@ -34,6 +35,33 @@ namespace Holoterm.Core
             Rows = rows;
             lines = new Cell[rows][];
             for (int y = 0; y < rows; y++) lines[y] = NewLine(Style.Plain);
+        }
+
+        /// <summary>画面から押し出される前の行を取り出す。</summary>
+        public Cell[] Line(int y) => lines[y];
+
+        /// <summary>
+        /// 先頭の drop 行を捨て、prepend を上に足してから rows 行に切り詰めるか空行で埋める。
+        /// 幅を縮めても行の中身は残し、広げ直したときに戻るようにする。
+        /// </summary>
+        public void Resize(int cols, int rows, int drop, IList<Cell[]> prepend)
+        {
+            var next = new List<Cell[]>(prepend);
+            for (int y = drop; y < Rows; y++) next.Add(lines[y]);
+            Cols = cols;
+            Rows = rows;
+            lines = new Cell[rows][];
+            for (int y = 0; y < rows; y++)
+                lines[y] = y < next.Count ? Widen(next[y], cols) : NewLine(Style.Plain);
+        }
+
+        static Cell[] Widen(Cell[] line, int cols)
+        {
+            int old = line.Length;
+            if (old >= cols) return line;
+            Array.Resize(ref line, cols);
+            Fill(line, old, cols, Style.Plain);
+            return line;
         }
 
         public Cell this[int x, int y]
@@ -57,7 +85,7 @@ namespace Holoterm.Core
         }
 
         public void Erase(int y, int from, int to, Style s) =>
-            Fill(lines[y], Math.Max(0, from), Math.Min(Cols, to), s);
+            Fill(lines[y], Math.Max(0, from), to >= Cols ? lines[y].Length : to, s);
 
         /// <summary>[top, bottom] を n 行ずらす。正で上へ、負で下へ。</summary>
         public void Scroll(int top, int bottom, int n, Style s)
@@ -96,8 +124,8 @@ namespace Holoterm.Core
         public string LineText(int y)
         {
             var sb = new System.Text.StringBuilder();
-            foreach (var c in lines[y])
-                if (c.Ch != Cell.Continuation) sb.Append(char.ConvertFromUtf32(c.Ch));
+            for (int x = 0; x < Cols; x++)
+                if (lines[y][x].Ch != Cell.Continuation) sb.Append(char.ConvertFromUtf32(lines[y][x].Ch));
             return sb.ToString().TrimEnd();
         }
     }

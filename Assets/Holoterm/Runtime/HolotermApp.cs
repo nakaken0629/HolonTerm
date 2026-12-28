@@ -7,12 +7,14 @@ using UnityEngine;
 
 namespace Holoterm
 {
-    public sealed class HolotermApp : MonoBehaviour
+    public sealed partial class HolotermApp : MonoBehaviour
     {
         const float Margin = 1.25f; // ウィンドウの外に背景を見せる余白
         const float ResizeDelay = 0.15f;
-        const float Spacing = 3;      // ウィンドウを開く奥行きの間隔 (カメラの距離の何倍か)
-        const float FlightTime = 0.4f; // 小さいほど速く移動する
+        const float Spacing = 4;      // ウィンドウを開く奥行きの間隔 (基準の距離の何倍か)
+        const float Inside = 0.92f;   // カメラをウィンドウから離す距離 (球体の半径の何倍か)。1 未満で球体の中になる
+        const float BaseFov = 40;     // 間隔と浮かせる高さの基準にする視野角
+        const float Lift = 0.25f;      // 移動中にカメラを浮かせて、ケーブルを見下ろす高さ
 
         /// <summary>開いた順。末尾が最前面でフォーカスを持つ。</summary>
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
@@ -26,8 +28,7 @@ namespace Holoterm
         readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
         Camera cam;
         Cyberspace space;
-        int targetLevel;                  // カメラが向かう段
-        float cameraLevel, cameraSpeed;   // 移動中は段の間の値になる
+        float distance = 1, radius = 1, spacing = 1; // 直前のフレームの値
         Vector2 look, mouse; // 画面中央を 0 とした -1..1
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -43,7 +44,7 @@ namespace Holoterm
             if (cam == null) cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.008f, 0.012f, 0.035f);
-            cam.fieldOfView = 40;
+            cam.fieldOfView = BaseFov;
             cam.farClipPlane = 20000;
             cam.allowHDR = false;
             cam.gameObject.AddComponent<PostFx>();
@@ -56,6 +57,7 @@ namespace Holoterm
             Input.imeCompositionMode = IMECompositionMode.On;
             root.OpenLocalShell(grid.x, grid.y, integration);
             root.OpenRequested += OnOpenRequested;
+            root.Settle();
             windows.Add(root);
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
@@ -80,6 +82,8 @@ namespace Holoterm
                 child.OpenConnection(grid.x, grid.y, parent, request.Id, connection);
                 child.OpenRequested += OnOpenRequested;
                 windows.Add(child);
+                Cable.Connect(parent, child, cam);
+                Fly(child, Open(parent, child));
             }
             catch (InvalidOperationException e)
             {
@@ -155,7 +159,13 @@ namespace Holoterm
                     if (w.Parent != null && !w.Parent.Closing)
                         w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
                     else if (w.Connection == null)
-                        windows.ForEach(child => child.BeginClose());
+                        windows.ForEach(child => { child.BeginClose(); child.Remove(); });
+
+                    // 見ているウィンドウが閉じたら戻る。見ていないものは、そのまま消す
+                    var next = Focused;
+                    if (next != null && next.Level < w.Level && !windows.Exists(o => o != w && !o.Closing && o.Level > w.Level))
+                        Fly(w, Return(w, next));
+                    else w.Remove();
                 }
                 if (w.Gone)
                 {
@@ -166,28 +176,35 @@ namespace Holoterm
             }
             if (windows.Count == 0) Application.Quit();
 
-            // ウィンドウ全体が余白つきで収まる距離にカメラを置く
-            float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            // 画面に合わせて桁数を決めるので、通常は 1 単位の表示サイズが一定になる
+            // ウィンドウ全体が余白つきで収まるようにする。画面に合わせて桁数を決めるので、通常は 1 単位の表示サイズが一定になる
             var frame = Focused != null ? Focused.PixelSize : windows.Count > 0 ? windows[0].PixelSize : ViewSize;
             float height = Mathf.Max(ViewSize.y, Mathf.Max(frame.y, frame.x / cam.aspect) * 1.1f);
-            float distance = height * 0.5f / tan;
+
+            // 球体は枠の飾り (外へ 30、奥へ 70) まで含めてぎりぎりの大きさ。
+            // カメラはその中に置き、視野角を広げてウィンドウの見た目の大きさを保つ
+            radius = new Vector3(frame.x / 2 + 30, frame.y / 2 + 30, 70).magnitude + 10;
+            distance = radius * Inside;
+            cam.fieldOfView = 2 * Mathf.Atan(height * 0.5f / distance) * Mathf.Rad2Deg;
 
             // マウスの位置に合わせて視点を少し回り込ませる
             // 文字を選択している間は視点を止めて、狙った位置がずれないようにする
             if (Focused == null || !Focused.Dragging) look = Vector2.Lerp(look, mouse, 1 - Mathf.Exp(-4 * Time.deltaTime));
-            var rotation = Quaternion.Euler(-look.y * 3, look.x * 5, 0);
+            // 視野角が広いぶん遠近が強く出るので、回り込む角度はカメラが近いほど小さくする
+            float baseDistance = height * 0.5f / Mathf.Tan(BaseFov * 0.5f * Mathf.Deg2Rad);
+            float sway = Mathf.Min(1, distance / baseDistance);
+            var rotation = Quaternion.Euler(-look.y * 3 * sway, look.x * 5 * sway, 0);
 
-            // フォーカスのあるウィンドウの段へ飛ぶ。閉じる奥の窓は、閉じながら遠ざかる
             var focused = Focused;
-            if (focused != null) targetLevel = focused.Level;
-            cameraLevel = Mathf.SmoothDamp(cameraLevel, targetLevel, ref cameraSpeed, FlightTime);
+            if (flight == null && focused != null) viewLevel = focused.Level;
 
-            float spacing = distance * Spacing;
-            foreach (var w in windows) w.Place(spacing, cameraLevel, w == focused);
-            var center = new Vector3(0, 0, cameraLevel * spacing);
+            spacing = Mathf.Max(baseDistance * Spacing, radius * 3);
+            cam.farClipPlane = Mathf.Max(20000, spacing * 2);
+            foreach (var w in windows) w.Place(spacing, radius, viewLevel, w == focused);
+            var center = new Vector3(0, 0, viewLevel * spacing);
             space.Travel(center.z);
-            cam.transform.SetPositionAndRotation(center + rotation * new Vector3(0, 0, -distance), rotation);
+            float between = Mathf.Sin(Mathf.Repeat(viewLevel, 1) * Mathf.PI);
+            float lift = Mathf.Max(rise, between) * baseDistance * Lift;
+            cam.transform.SetPositionAndRotation(center + rotation * new Vector3(0, 0, -distance) + new Vector3(0, lift, 0), rotation);
         }
 
         void OnGUI()

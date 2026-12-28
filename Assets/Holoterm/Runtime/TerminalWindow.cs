@@ -21,6 +21,7 @@ namespace Holoterm
         string title;
         float openness;        // 0: 閉じている / 1: 開ききった
         float spacing, cameraLevel; // 奥行き方向の間隔と、カメラがいる段
+        HoloSphere sphere;
         bool focused;
         float startedAt;
         bool ended, closing;
@@ -43,8 +44,35 @@ namespace Holoterm
 
         public Vector2 PixelSize { get; private set; }
         public bool Closing => closing;
-        public bool Gone => closing && openness <= 0;
+        public bool Gone => closing && openness <= 0 && SphereAmount <= 0 && CableAmount <= 0;
+
+        // 移動の演出 (HolotermApp) が決める値
+        /// <summary>false の間は球体の中にウィンドウを出さない。</summary>
+        public bool Revealed { get; set; }
+        public float SphereAmount { get; set; }
+        public float CableAmount { get; set; }
+        /// <summary>1 の間は、カメラが球体の中にいてもケーブルを見せる。</summary>
+        public float CableReveal { get; set; }
+        /// <summary>奥を見せるために薄くする割合。</summary>
+        public float Ghosted { get; set; }
+
+        /// <summary>演出を省いて、開ききった状態にする。</summary>
+        public void Settle()
+        {
+            Revealed = true;
+            SphereAmount = CableAmount = 1;
+            CableReveal = Ghosted = 0;
+        }
+
+        /// <summary>閉じるときに、球体とケーブルを演出なしで消す。</summary>
+        public void Remove() => SphereAmount = CableAmount = 0;
         public int ExitCode => exitCode;
+        public float Openness => openness;
+        /// <summary>接続が切れた後、エラーを表示して残っている。</summary>
+        public bool Disconnected => ended && !closing;
+        /// <summary>ウィンドウを包む球体の中心と半径。</summary>
+        public Vector3 Center => new Vector3(0, 0, Level * spacing);
+        public float Radius { get; private set; }
 
         /// <summary>ラッパーからの接続通知。合言葉を知るシェルからのものだけが届く。</summary>
         public event System.Action<TerminalWindow, OpenRequest> OpenRequested;
@@ -168,6 +196,8 @@ namespace Holoterm
             hologram = new MeshLayer(transform, "Hologram", glow, 2);
             DrawHologram();
 
+            sphere = new HoloSphere();
+
             terminal = new Terminal(cols, rows);
             terminal.Reply += Write;
             transform.localScale = Vector3.zero;
@@ -194,8 +224,9 @@ namespace Holoterm
         public int Level { get; set; }
 
         /// <summary>段の間隔と、カメラがいまいる段。</summary>
-        public void Place(float spacing, float cameraLevel, bool focused)
+        public void Place(float spacing, float radius, float cameraLevel, bool focused)
         {
+            Radius = radius;
             this.spacing = spacing;
             this.cameraLevel = cameraLevel;
             this.focused = focused;
@@ -261,7 +292,7 @@ namespace Holoterm
 
         void Animate()
         {
-            openness = Mathf.MoveTowards(openness, closing ? 0 : 1, Time.deltaTime / (Level == 0 ? (closing ? 0.35f : 0.7f) : closing ? 0.7f : 0.35f));
+            openness = Mathf.MoveTowards(openness, closing || !Revealed ? 0 : 1, Time.deltaTime / (closing ? (Level == 0 ? 0.35f : 0.5f) : Level == 0 ? 0.7f : 0.5f));
 
             // 横線が伸びてから縦に開く。閉じるときは逆順
             float wide = Mathf.SmoothStep(0, 1, openness / 0.45f);
@@ -274,13 +305,14 @@ namespace Holoterm
             transform.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
 
             // 通り抜けるウィンドウは薄くして、先にあるウィンドウを見せる
-            float alpha = 1 - Mathf.SmoothStep(0, 1, (cameraLevel - Level - 0.05f) / 0.35f);
-            flat.color = glow.color = font.material.color = new Color(1, 1, 1, alpha);
+            float alpha = 1 - Mathf.SmoothStep(0, 1, (cameraLevel - Level - 0.01f) / 0.11f);
+            flat.color = glow.color = font.material.color = new Color(1, 1, 1, alpha * (1 - Ghosted));
             // 手前のウィンドウほど後に描く
             int order = 1000 - Level * 10;
             back.Renderer.sortingOrder = order;
             text.Renderer.sortingOrder = order + 1;
             hologram.Renderer.sortingOrder = order + 2;
+            sphere.Set(Center, Radius * SphereAmount, order, Disconnected);
         }
 
         void Redraw()
@@ -446,7 +478,7 @@ namespace Holoterm
         /// <summary>ドラッグで選択。2 回押しで単語、3 回押しで行。Shift で範囲を伸ばす。</summary>
         public void HandleMouse(Event e, Camera camera)
         {
-            if (closing || e.button != 0) return;
+            if (closing || openness <= 0 || e.button != 0) return;
             view = camera;
             pointer = e.mousePosition;
             if (e.type == EventType.MouseDown) BeginDrag(e.shift);
@@ -634,6 +666,7 @@ namespace Holoterm
         {
             Font.textureRebuilt -= OnFontRebuilt;
             pty?.Dispose();
+            sphere?.Destroy();
         }
     }
 }

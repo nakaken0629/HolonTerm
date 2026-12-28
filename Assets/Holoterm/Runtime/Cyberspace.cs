@@ -17,6 +17,7 @@ namespace Holoterm
 
         readonly Particle[] particles = new Particle[Particles];
         MeshLayer data;
+        float travel, speed; // カメラが奥へ進んだ距離と速さ
 
         void Awake()
         {
@@ -38,8 +39,8 @@ namespace Holoterm
                 bool magenta = random.NextDouble() < 0.25;
                 particles[i] = new Particle
                 {
-                    // ウィンドウより奥にだけ置き、文字に重ならないようにする
-                    Position = new Vector3(Range(-3800, 3800), Range(Floor, Ceiling), Range(250, 4200)),
+                    // 奥行きは繰り返す
+                    Position = new Vector3(Range(-3800, 3800), Range(Floor, Ceiling), Range(-1500, 4500)),
                     Speed = Range(30, 190),
                     Width = Range(3, 9),
                     Height = random.NextDouble() < 0.15 ? Range(80, 260) : Range(4, 14),
@@ -69,6 +70,14 @@ namespace Holoterm
         static void Band(MeshLayer layer, float y0, float y1, Color32 bottom, Color32 top) =>
             layer.Gradient(-12000, y0, 12000, y1, Far, bottom, top);
 
+        /// <summary>カメラの位置に合わせて背景を進める。格子とデータ片は空間に固定して見せる。</summary>
+        public void Travel(float z)
+        {
+            speed = Mathf.Abs(z - travel) / Mathf.Max(Time.deltaTime, 1e-4f);
+            travel = z;
+            transform.position = new Vector3(0, 0, z);
+        }
+
         void Update()
         {
             data.Clear();
@@ -82,8 +91,16 @@ namespace Holoterm
                 color.a = (byte)(color.a * (0.55f + 0.45f * Mathf.Sin(Time.time * 2 + p.Phase)));
                 var tail = color;
                 tail.a = 0;
+                // 通り過ぎた分は奥から出し直す。手前側は移動中だけ見せて、ふだんは文字の周りを静かに保つ
+                float z = Mathf.Repeat(p.Position.z - travel + 1500, 6000) - 1500;
+                if (z < 250)
+                {
+                    float moving = Mathf.Clamp01(speed / 1500);
+                    color.a = (byte)(color.a * moving);
+                    tail.a = 0;
+                }
                 data.Gradient(p.Position.x, p.Position.y, p.Position.x + p.Width, p.Position.y + p.Height,
-                              p.Position.z, p.Height > 40 ? tail : color, color);
+                              z, p.Height > 40 ? tail : color, color);
             }
             data.Apply();
         }

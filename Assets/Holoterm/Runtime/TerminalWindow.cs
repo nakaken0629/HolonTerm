@@ -20,7 +20,8 @@ namespace Holoterm
         Material flat, glow;
         string title;
         float openness;        // 0: 閉じている / 1: 開ききった
-        float depth, depthGoal; // 手前から何枚目か
+        float spacing, cameraLevel; // 奥行き方向の間隔と、カメラがいる段
+        bool focused;
         float startedAt;
         bool ended, closing;
         int exitCode;
@@ -189,8 +190,16 @@ namespace Holoterm
             if (!ended) { pty.Dispose(); exitCode = 129; ended = true; }
         }
 
-        /// <summary>手前から何枚目か (0 が最前面)。</summary>
-        public void SetDepth(int value) => depthGoal = value;
+        /// <summary>何段目に開いたか (0 が最初のウィンドウ)。段が大きいほど奥に置く。</summary>
+        public int Level { get; set; }
+
+        /// <summary>段の間隔と、カメラがいまいる段。</summary>
+        public void Place(float spacing, float cameraLevel, bool focused)
+        {
+            this.spacing = spacing;
+            this.cameraLevel = cameraLevel;
+            this.focused = focused;
+        }
 
         void OnFontRebuilt(Font f)
         {
@@ -212,7 +221,7 @@ namespace Holoterm
             else if (selection != null && terminal.Version != drawnVersion && selection.Text() != selectedText)
                 ClearSelection();
 
-            bool blink = !ended && depthGoal == 0 && Time.unscaledTime % 1f < 0.6f;
+            bool blink = !ended && focused && Time.unscaledTime % 1f < 0.6f;
             if (dirty || blink != cursorBlinkOn || terminal.Version != drawnVersion)
             {
                 cursorBlinkOn = blink;
@@ -252,24 +261,23 @@ namespace Holoterm
 
         void Animate()
         {
-            openness = Mathf.MoveTowards(openness, closing ? 0 : 1, Time.deltaTime / (closing ? 0.35f : 0.7f));
-            depth = Mathf.Lerp(depth, depthGoal, 1 - Mathf.Exp(-9 * Time.deltaTime));
+            openness = Mathf.MoveTowards(openness, closing ? 0 : 1, Time.deltaTime / (Level == 0 ? (closing ? 0.35f : 0.7f) : closing ? 0.7f : 0.35f));
 
             // 横線が伸びてから縦に開く。閉じるときは逆順
             float wide = Mathf.SmoothStep(0, 1, openness / 0.45f);
             float tall = Mathf.SmoothStep(0, 1, (openness - 0.45f) / 0.55f);
             transform.localScale = new Vector3(wide, Mathf.Lerp(0.006f, 1, tall), 1);
 
-            // 漂う動き。文字が読みにくくならないよう小さく抑える。奥の窓は左上へ退く
-            float time = Time.time + depth * 1.7f;
-            transform.localPosition = new Vector3(-300 * depth, Mathf.Sin(time * 0.9f) * 7 + 215 * depth, 420 * depth);
+            // 漂う動き。文字が読みにくくならないよう小さく抑える
+            float time = Time.time + Level * 1.7f;
+            transform.localPosition = new Vector3(0, Mathf.Sin(time * 0.9f) * 7, Level * spacing);
             transform.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
 
-            // 奥の窓は暗くする
-            float light = Mathf.Lerp(1, 0.4f, depth);
-            var tint = new Color(light, light, light, 1);
-            flat.color = glow.color = font.material.color = tint;
-            int order = 100 - Mathf.RoundToInt(depthGoal) * 10;
+            // 通り抜けるウィンドウは薄くして、先にあるウィンドウを見せる
+            float alpha = 1 - Mathf.SmoothStep(0, 1, (cameraLevel - Level - 0.05f) / 0.35f);
+            flat.color = glow.color = font.material.color = new Color(1, 1, 1, alpha);
+            // 手前のウィンドウほど後に描く
+            int order = 1000 - Level * 10;
             back.Renderer.sortingOrder = order;
             text.Renderer.sortingOrder = order + 1;
             hologram.Renderer.sortingOrder = order + 2;

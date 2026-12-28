@@ -11,6 +11,8 @@ namespace Holoterm
     {
         const float Margin = 1.25f; // ウィンドウの外に背景を見せる余白
         const float ResizeDelay = 0.15f;
+        const float Spacing = 3;      // ウィンドウを開く奥行きの間隔 (カメラの距離の何倍か)
+        const float FlightTime = 0.4f; // 小さいほど速く移動する
 
         /// <summary>開いた順。末尾が最前面でフォーカスを持つ。</summary>
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
@@ -23,6 +25,9 @@ namespace Holoterm
         string debugComposition;
         readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
         Camera cam;
+        Cyberspace space;
+        int targetLevel;                  // カメラが向かう段
+        float cameraLevel, cameraSpeed;   // 移動中は段の間の値になる
         Vector2 look, mouse; // 画面中央を 0 とした -1..1
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -42,7 +47,7 @@ namespace Holoterm
             cam.farClipPlane = 20000;
             cam.allowHDR = false;
             cam.gameObject.AddComponent<PostFx>();
-            new GameObject("Cyberspace").AddComponent<Cyberspace>();
+            space = new GameObject("Cyberspace").AddComponent<Cyberspace>();
 
             var integration = new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell"));
             var root = NewWindow();
@@ -51,7 +56,7 @@ namespace Holoterm
             Input.imeCompositionMode = IMECompositionMode.On;
             root.OpenLocalShell(grid.x, grid.y, integration);
             root.OpenRequested += OnOpenRequested;
-            Add(root);
+            windows.Add(root);
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
         }
@@ -59,19 +64,6 @@ namespace Holoterm
         static TerminalWindow NewWindow() => new GameObject("TerminalWindow").AddComponent<TerminalWindow>();
 
         TerminalWindow Focused => windows.FindLast(w => !w.Closing);
-
-        void Add(TerminalWindow window)
-        {
-            windows.Add(window);
-            Restack();
-        }
-
-        void Restack()
-        {
-            int depth = 0;
-            for (int i = windows.Count - 1; i >= 0; i--)
-                windows[i].SetDepth(windows[i].Closing ? 0 : depth++);
-        }
 
         void OnOpenRequested(TerminalWindow parent, OpenRequest request)
         {
@@ -81,12 +73,13 @@ namespace Holoterm
                 return;
             }
             var child = NewWindow();
+            child.Level = parent.Level + 1;
             try
             {
                 var connection = parent.Connection == null ? Connection.FromLocal(request) : parent.Connection.Next(request);
                 child.OpenConnection(grid.x, grid.y, parent, request.Id, connection);
                 child.OpenRequested += OnOpenRequested;
-                Add(child);
+                windows.Add(child);
             }
             catch (InvalidOperationException e)
             {
@@ -163,7 +156,6 @@ namespace Holoterm
                         w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
                     else if (w.Connection == null)
                         windows.ForEach(child => child.BeginClose());
-                    Restack();
                 }
                 if (w.Gone)
                 {
@@ -185,7 +177,17 @@ namespace Holoterm
             // 文字を選択している間は視点を止めて、狙った位置がずれないようにする
             if (Focused == null || !Focused.Dragging) look = Vector2.Lerp(look, mouse, 1 - Mathf.Exp(-4 * Time.deltaTime));
             var rotation = Quaternion.Euler(-look.y * 3, look.x * 5, 0);
-            cam.transform.SetPositionAndRotation(rotation * new Vector3(0, 0, -distance), rotation);
+
+            // フォーカスのあるウィンドウの段へ飛ぶ。閉じる奥の窓は、閉じながら遠ざかる
+            var focused = Focused;
+            if (focused != null) targetLevel = focused.Level;
+            cameraLevel = Mathf.SmoothDamp(cameraLevel, targetLevel, ref cameraSpeed, FlightTime);
+
+            float spacing = distance * Spacing;
+            foreach (var w in windows) w.Place(spacing, cameraLevel, w == focused);
+            var center = new Vector3(0, 0, cameraLevel * spacing);
+            space.Travel(center.z);
+            cam.transform.SetPositionAndRotation(center + rotation * new Vector3(0, 0, -distance), rotation);
         }
 
         void OnGUI()
@@ -226,11 +228,14 @@ namespace Holoterm
         {
             var args = Environment.GetCommandLineArgs();
             if (Array.IndexOf(args, "-holotermShot") < 0) yield break;
+            float delay = 3;
             for (int i = 0; i + 1 < args.Length; i++)
             {
                 string key = args[i], value = args[i + 1];
                 if (!key.StartsWith("-holoterm")) continue;
-                yield return new WaitForSeconds(3);
+                if (key == "-holotermDelay") { delay = float.Parse(value); continue; } // 次の操作までの秒数
+                yield return new WaitForSeconds(delay);
+                delay = 3;
                 switch (key)
                 {
                     case "-holotermType":

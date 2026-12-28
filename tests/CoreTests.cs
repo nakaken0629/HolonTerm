@@ -69,6 +69,20 @@ static class CoreTests
         Check("select alt screen", "alt", Select(t, 0, 0, 9, 0, SelectionUnit.Line));
     }
 
+    // 分けて届く通知
+    static void Chunks()
+    {
+        var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("/usr/bin/ssh\0/tmp\0\0/bin\0host\0"));
+        var reader = new OpenRequestReader("T");
+        Check("chunk pending", null, reader.Read("7777;T;1;+;" + payload.Substring(0, 10)));
+        Check("chunk other id", null, reader.Read("7777;T;2;bg"));
+        Check("chunk wrong token", null, reader.Read("7777;X;1;bg"));
+        reader.Read("7777;T;1;+;" + payload.Substring(10));
+        var request = reader.Read("7777;T;1;bg");
+        Check("chunk joined", "host/True", request == null ? null : string.Join(",", request.Args) + "/" + request.Background);
+        Check("chunk used once", null, reader.Read("7777;T;1;bg"));
+    }
+
     static int Main()
     {
         var t = New("ab\r\ncd");
@@ -118,6 +132,7 @@ static class CoreTests
         Check("cursor report", "\x1b[1;3R", reply);
 
         HistoryAndResize();
+        Chunks();
         Selections();
         Requests();
         PtyRoundTrip();
@@ -242,7 +257,8 @@ static class CoreTests
 
         var t = new Terminal(200, 50);
         OpenRequest request = null;
-        t.Osc += s => request = OpenRequest.Parse(s, integration.Token) ?? request;
+        var reader = new OpenRequestReader(integration.Token);
+        t.Osc += s => request = reader.Read(s) ?? request;
         using (var pty = PtySession.Start(shell, new[] { "-" + Path.GetFileName(shell) }, env, home, 200, 50))
         {
             Action<string> send = s => pty.Write(Encoding.UTF8.GetBytes(s));
@@ -272,6 +288,19 @@ static class CoreTests
             Check(shell + " path", Path.Combine(bin, "ssh"), request.Path);
             send(OpenRequest.Response(request.Id, "7"));
             Check(shell + " exit code", true, wait(() => screen().Contains("code=7")));
+
+            request = null;
+            request = null;
+            send("ssh -p 22 bghost &\r");
+            Check(shell + " background request", true, wait(() => request != null && request.Background));
+            if (request != null) Check(shell + " background args", "-p,22,bghost", string.Join(",", request.Args));
+            request = null;
+            send("ssh -l me -t bghost top &\r");
+            Check(shell + " background tty command", true, wait(() => request != null && request.Background));
+            request = null;
+            send("ssh -o X=y bghost uptime &\r");
+            Check(shell + " background command runs here", true, wait(() => screen().Contains("real:-o X=y bghost uptime")));
+            Check(shell + " background command not requested", true, request == null);
 
             request = null;
             send("ssh host uptime\r");
@@ -332,7 +361,8 @@ static class CoreTests
         public Session(PtySession pty, string token)
         {
             this.pty = pty;
-            Terminal.Osc += s => Request = OpenRequest.Parse(s, token) ?? Request;
+            var reader = new OpenRequestReader(token);
+            Terminal.Osc += s => Request = reader.Read(s) ?? Request;
             Terminal.Reply += Send;
         }
 
@@ -383,6 +413,9 @@ static class CoreTests
         using (var s = new Session(PtySession.Start("/bin/sh", argv, env, home, 200, 50), token))
         {
             s.Wait(() => s.Screen.Contains("$"));
+            s.Send("ssh bghost &\r");
+            Check(shell + " remote background", true, s.Wait(() => s.Request != null && s.Request.Background));
+            s.Request = null;
             s.Send("echo $MARK; ssh host2; echo code=$?\r");
             Check(shell + " remote request", true, s.Wait(() => s.Request != null));
             if (s.Request != null)

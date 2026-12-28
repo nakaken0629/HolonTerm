@@ -22,7 +22,7 @@ namespace Holoterm
         float openness;        // 0: 閉じている / 1: 開ききった
         float spacing, cameraLevel; // 奥行き方向の間隔と、カメラがいる段
         HoloSphere sphere;
-        bool focused;
+        bool focused, waiting;
         float startedAt;
         bool ended, closing;
         int exitCode;
@@ -56,6 +56,18 @@ namespace Holoterm
         /// <summary>奥を見せるために薄くする割合。</summary>
         public float Ghosted { get; set; }
 
+        /// <summary>
+        /// 接続先のウィンドウが開いている間は閲覧だけにする。シェルは接続先が閉じるのを待っていて、
+        /// 打った文字は捨てられ、Ctrl+C は待ち合わせを壊すため。
+        /// </summary>
+        public bool Waiting
+        {
+            get => waiting;
+            set { if (waiting != value) { waiting = value; dirty = true; } }
+        }
+
+        const string WaitingLabel = "  [閲覧のみ: Cmd+Option+↑ で接続先へ]";
+
         /// <summary>演出を省いて、開ききった状態にする。</summary>
         public void Settle()
         {
@@ -71,7 +83,9 @@ namespace Holoterm
         /// <summary>接続が切れた後、エラーを表示して残っている。</summary>
         public bool Disconnected => ended && !closing;
         /// <summary>ウィンドウを包む球体の中心と半径。</summary>
-        public Vector3 Center => new Vector3(0, 0, Level * spacing);
+        public Vector3 Center => CenterAt(spacing, Radius);
+        public Vector3 CenterAt(float spacing, float radius) =>
+            new Vector3(Offset.x * radius, Offset.y * radius, Level * spacing);
         public float Radius { get; private set; }
 
         /// <summary>ラッパーからの接続通知。合言葉を知るシェルからのものだけが届く。</summary>
@@ -82,6 +96,13 @@ namespace Holoterm
         /// <summary>開かせた側のラッパーが待っている要求の番号。</summary>
         public string RequestId { get; private set; }
         public TerminalWindow Parent { get; private set; }
+        /// <summary>接続元が待たずに開いた (ssh ... &amp;)。閉じても返事を送らない。</summary>
+        public bool Background { get; set; }
+        /// <summary>移動で手前に戻る先。接続元が閉じたら、その手前に付け替える。</summary>
+        public TerminalWindow Ancestor { get; set; }
+        public TerminalWindow LastChild { get; set; }
+        /// <summary>左右と上下のずれ (球体の半径の何倍か)。</summary>
+        public Vector2 Offset { get; set; }
 
         static void Measure()
         {
@@ -174,11 +195,15 @@ namespace Holoterm
             pty = connection.Start(cols, rows);
         }
 
-        void Listen(string token) => terminal.Osc += s =>
+        void Listen(string token)
         {
-            var request = OpenRequest.Parse(s, token);
-            if (request != null) OpenRequested?.Invoke(this, request);
-        };
+            var reader = new OpenRequestReader(token);
+            terminal.Osc += s =>
+            {
+                var request = reader.Read(s);
+                if (request != null) OpenRequested?.Invoke(this, request);
+            };
+        }
 
         void Build(int cols, int rows)
         {
@@ -301,7 +326,7 @@ namespace Holoterm
 
             // 漂う動き。文字が読みにくくならないよう小さく抑える
             float time = Time.time + Level * 1.7f;
-            transform.localPosition = new Vector3(0, Mathf.Sin(time * 0.9f) * 7, Level * spacing);
+            transform.localPosition = Center + new Vector3(0, Mathf.Sin(time * 0.9f) * 7);
             transform.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
 
             // 通り抜けるウィンドウは薄くして、先にあるウィンドウを見せる
@@ -319,7 +344,7 @@ namespace Holoterm
         {
             dirty = false;
             drawnVersion = terminal.Version;
-            var request = new StringBuilder(title).Append(preedit).Append("▲0123456789");
+            var request = new StringBuilder(title).Append(WaitingLabel).Append(preedit).Append("▲0123456789");
             for (int y = 0; y < terminal.Rows; y++)
                 for (int x = 0; x < terminal.Cols; x++)
                 {
@@ -376,7 +401,7 @@ namespace Holoterm
             float x = left + Padding, baseline = top - TitleHeight + 10;
             string mark = scrollOffset > 0 ? "▲" + scrollOffset : "";
             float limit = -left - Padding - (mark.Length + 1) * cellWidth;
-            foreach (var c in title)
+            foreach (var c in waiting ? title + WaitingLabel : title)
             {
                 float width = cellWidth * CharWidth.Of(c);
                 if (x + width > limit) break;
@@ -580,7 +605,7 @@ namespace Holoterm
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
                 else if (e.keyCode == KeyCode.C) Copy();
-                else if (e.keyCode == KeyCode.W && Connection != null) BeginClose();
+                else if (e.keyCode == KeyCode.W && Connection != null && !waiting) BeginClose();
                 else if (e.keyCode == KeyCode.UpArrow) Scroll(terminal.Rows - 1);
                 else if (e.keyCode == KeyCode.DownArrow) Scroll(1 - terminal.Rows);
                 return;
@@ -591,6 +616,8 @@ namespace Holoterm
                 Scroll((e.keyCode == KeyCode.PageUp ? 1 : -1) * (terminal.Rows - 1));
                 return;
             }
+
+            if (waiting) return;
 
             var seq = composing ? null : Special(e.keyCode, e.shift);
             if (seq != null) Type(seq);
@@ -655,7 +682,7 @@ namespace Holoterm
 
         void Paste(string s)
         {
-            if (string.IsNullOrEmpty(s)) return;
+            if (waiting || string.IsNullOrEmpty(s)) return;
             s = s.Replace("\r\n", "\r").Replace('\n', '\r');
             // 貼り付け内容で bracketed paste を抜けられないよう ESC を除く
             if (terminal.BracketedPaste) s = "\x1b[200~" + s.Replace("\x1b", "") + "\x1b[201~";

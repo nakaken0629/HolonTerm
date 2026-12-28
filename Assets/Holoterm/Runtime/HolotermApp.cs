@@ -26,6 +26,7 @@ namespace Holoterm
         bool composing;           // このフレームか直前のフレームで変換中
         string debugComposition;
         readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
+        TerminalWindow current; // 見ているウィンドウ
         Camera cam;
         Cyberspace space;
         float distance = 1, radius = 1, spacing = 1; // 直前のフレームの値
@@ -59,37 +60,65 @@ namespace Holoterm
             root.OpenRequested += OnOpenRequested;
             root.Settle();
             windows.Add(root);
+            current = root;
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
         }
 
         static TerminalWindow NewWindow() => new GameObject("TerminalWindow").AddComponent<TerminalWindow>();
 
-        TerminalWindow Focused => windows.FindLast(w => !w.Closing);
+        TerminalWindow Focused => current != null && !current.Closing ? current : windows.FindLast(w => !w.Closing);
+
+        static TerminalWindow OpenAncestor(TerminalWindow w)
+        {
+            var a = w.Ancestor;
+            while (a != null && a.Closing) a = a.Ancestor;
+            return a;
+        }
+
+        // 同じ段の球体と重ならない位置。接続元の正面が空いていなければ、左右へランダムにずらす
+        Vector2 FreeOffset(TerminalWindow parent, int level)
+        {
+            var offset = parent.Offset;
+            for (int i = 0; i < 100 && windows.Exists(w => w.Level == level && (w.Offset - offset).magnitude < 2.3f); i++)
+            {
+                float side = UnityEngine.Random.value < 0.5f ? -1 : 1;
+                float angle = UnityEngine.Random.Range(-25f, 25f) * Mathf.Deg2Rad;
+                float length = UnityEngine.Random.Range(2.4f, 3.2f) + i * 0.1f; // 混んでいれば遠くへ
+                offset = parent.Offset + new Vector2(side * Mathf.Cos(angle), Mathf.Sin(angle)) * length;
+            }
+            return offset;
+        }
 
         void OnOpenRequested(TerminalWindow parent, OpenRequest request)
         {
             if (!request.OpensShell())
             {
-                parent.Send(OpenRequest.Response(request.Id, "pass"));
+                // バックグラウンドの呼び出し元は返事を待っていない。送ると入力欄に打ち込まれる
+                if (!request.Background) parent.Send(OpenRequest.Response(request.Id, "pass"));
                 return;
             }
             var child = NewWindow();
             child.Level = parent.Level + 1;
+            child.Offset = FreeOffset(parent, child.Level);
+            child.Background = request.Background;
+            child.Ancestor = parent;
             try
             {
                 var connection = parent.Connection == null ? Connection.FromLocal(request) : parent.Connection.Next(request);
                 child.OpenConnection(grid.x, grid.y, parent, request.Id, connection);
                 child.OpenRequested += OnOpenRequested;
                 windows.Add(child);
-                Cable.Connect(parent, child, cam);
+                Cable.Connect(parent, child);
+                current = child; // 新しく開いた接続先を見に行く
+                parent.LastChild = child;
                 Fly(child, Open(parent, child));
             }
             catch (InvalidOperationException e)
             {
                 Debug.LogException(e);
                 Destroy(child.gameObject);
-                parent.Send(OpenRequest.Response(request.Id, "pass"));
+                if (!request.Background) parent.Send(OpenRequest.Response(request.Id, "pass"));
             }
         }
 
@@ -140,7 +169,7 @@ namespace Holoterm
             composition = next;
 
             var focused = Focused;
-            foreach (var w in windows) w.SetPreedit(w == focused ? composition : "");
+            foreach (var w in windows) w.SetPreedit(w == focused && !w.Waiting ? composition : "");
             if (focused == null) return;
             var p = cam.WorldToScreenPoint(focused.CursorWorldPosition);
             Input.compositionCursorPos = new Vector2(p.x, UnityEngine.Screen.height - p.y);
@@ -156,25 +185,31 @@ namespace Holoterm
                 // 閉じ始めた時点でラッパーに返事をして、親にフォーカスを戻す
                 if (w.Closing && replied.Add(w))
                 {
-                    if (w.Parent != null && !w.Parent.Closing)
-                        w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
-                    else if (w.Connection == null)
+                    if (w.Connection == null)
                         windows.ForEach(child => { child.BeginClose(); child.Remove(); });
+                    else if (!w.Background && w.Parent != null && !w.Parent.Closing)
+                        w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
 
-                    // 見ているウィンドウが閉じたら戻る。見ていないものは、そのまま消す
-                    var next = Focused;
-                    if (next != null && next.Level < w.Level && !windows.Exists(o => o != w && !o.Closing && o.Level > w.Level))
+                    // 見ているウィンドウが閉じたら接続元へ戻る。見ていないものは、そのまま消す
+                    var next = OpenAncestor(w) ?? windows.Find(o => !o.Closing);
+                    if (w == current && next != null)
+                    {
+                        current = next;
                         Fly(w, Return(w, next));
+                    }
                     else w.Remove();
                 }
                 if (w.Gone)
                 {
                     windows.Remove(w);
+                    foreach (var child in windows)
+                        if (child.Ancestor == w) child.Ancestor = w.Ancestor;
                     replied.Remove(w);
                     Destroy(w.gameObject);
                 }
             }
             if (windows.Count == 0) Application.Quit();
+            foreach (var w in windows) w.Waiting = windows.Exists(o => o.Parent == w && !o.Background && !o.Closing);
 
             // ウィンドウ全体が余白つきで収まるようにする。画面に合わせて桁数を決めるので、通常は 1 単位の表示サイズが一定になる
             var frame = Focused != null ? Focused.PixelSize : windows.Count > 0 ? windows[0].PixelSize : ViewSize;
@@ -195,16 +230,19 @@ namespace Holoterm
             var rotation = Quaternion.Euler(-look.y * 3 * sway, look.x * 5 * sway, 0);
 
             var focused = Focused;
-            if (flight == null && focused != null) viewLevel = focused.Level;
-
             spacing = Mathf.Max(baseDistance * Spacing, radius * 3);
             cam.farClipPlane = Mathf.Max(20000, spacing * 2);
+            if (flight == null && focused != null) viewPoint = focused.CenterAt(spacing, radius);
+            float viewLevel = viewPoint.z / spacing; // 移動中は段の間の値になる
             foreach (var w in windows) w.Place(spacing, radius, viewLevel, w == focused);
-            var center = new Vector3(0, 0, viewLevel * spacing);
-            space.Travel(center.z);
+            space.Travel(viewPoint.z);
             float between = Mathf.Sin(Mathf.Repeat(viewLevel, 1) * Mathf.PI);
             float lift = Mathf.Max(rise, between) * baseDistance * Lift;
-            cam.transform.SetPositionAndRotation(center + rotation * new Vector3(0, 0, -distance) + new Vector3(0, lift, 0), rotation);
+            cam.transform.SetPositionAndRotation(viewPoint + rotation * new Vector3(0, 0, -distance) + new Vector3(0, lift, 0), rotation);
+
+            Cable.CameraOutside = float.MaxValue;
+            foreach (var w in windows)
+                Cable.CameraOutside = Mathf.Min(Cable.CameraOutside, Vector3.Distance(cam.transform.position, w.Center) - w.Radius);
         }
 
         void OnGUI()
@@ -217,8 +255,52 @@ namespace Holoterm
                 bool inside = p.x >= 0 && p.y >= 0 && p.x <= UnityEngine.Screen.width && p.y <= UnityEngine.Screen.height;
                 mouse = inside ? new Vector2(p.x / UnityEngine.Screen.width * 2 - 1, 1 - p.y / UnityEngine.Screen.height * 2) : Vector2.zero;
             }
+            HandleInput(e);
+        }
+
+        void HandleInput(Event e)
+        {
             if (e.isMouse) Focused?.HandleMouse(e, cam);
-            else if (!HandleZoom(e)) Focused?.HandleKey(e, composing);
+            else if (!HandleZoom(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
+        }
+
+        // Cmd+Option と矢印で、ウィンドウを閉じずに移動する。↑ 接続先、↓ 接続元、←→ 同じ接続元の別の接続先
+        bool HandleSwitch(Event e)
+        {
+            if (e.type != EventType.KeyDown || !e.command || !e.alt) return false;
+            var from = Focused;
+            if (from == null) return false;
+            TerminalWindow to = null;
+            switch (e.keyCode)
+            {
+                case KeyCode.UpArrow:
+                    // 待っている接続、最後に見た接続、新しい接続の順に選ぶ
+                    var children = windows.FindAll(w => !w.Closing && OpenAncestor(w) == from);
+                    to = children.Find(w => w.Parent == from && !w.Background)
+                         ?? (children.Contains(from.LastChild) ? from.LastChild : null)
+                         ?? (children.Count > 0 ? children[children.Count - 1] : null);
+                    break;
+                case KeyCode.DownArrow:
+                    to = OpenAncestor(from);
+                    break;
+                case KeyCode.LeftArrow:
+                case KeyCode.RightArrow:
+                    var parent = OpenAncestor(from);
+                    if (parent == null) break;
+                    var siblings = windows.FindAll(w => !w.Closing && OpenAncestor(w) == parent);
+                    siblings.Sort((a, b) => a.Offset.x.CompareTo(b.Offset.x));
+                    int i = siblings.IndexOf(from) + (e.keyCode == KeyCode.RightArrow ? 1 : -1);
+                    if (i >= 0 && i < siblings.Count) to = siblings[i];
+                    break;
+                default:
+                    return false;
+            }
+            if (to == null) return true;
+            current = to;
+            var back = OpenAncestor(to);
+            if (back != null) back.LastChild = to;
+            Fly(null, Visit(to));
+            return true;
         }
 
         // クリップボードは書き換えず、実際のマウス操作と同じ入口を通す
@@ -239,6 +321,7 @@ namespace Holoterm
 
         // 開発ビルドの動作確認用: -holotermType <入力> -holotermShot <png>
         // -holotermDrag <桁,行,桁,行> -holotermClick <桁,行,回数> (選んだ内容はログに出す)
+        // -holotermKey <up|down|left|right> は Cmd+Option と矢印を押す
         // -holotermScroll <行数> -holotermZoom <倍率> -holotermSize <幅x高さ> -holotermCompose <変換中の文字>
         // 指定した順に 3 秒おきに実行し、最後に終了する
         IEnumerator DebugCapture()
@@ -263,6 +346,10 @@ namespace Holoterm
                     case "-holotermScroll": Focused?.Scroll(float.Parse(value)); break;
                     case "-holotermZoom": SetZoom(float.Parse(value)); break;
                     case "-holotermCompose": debugComposition = value; break;
+                    case "-holotermKey":
+                        HandleInput(new Event { type = EventType.KeyDown, command = true, alt = true,
+                            keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), value + "Arrow", true) });
+                        break;
                     case "-holotermDrag":
                     case "-holotermClick":
                         DebugSelect(key == "-holotermDrag", Array.ConvertAll(value.Split(','), int.Parse));

@@ -140,12 +140,60 @@ unset _holoterm_c PROMPT_COMMAND HOLOTERM_TOKEN HOLOTERM_DIR
 ";
 
         // holoterm に接続内容を通知し、子ウィンドウが閉じて返事が来るまで待つ
-        const string Common = @"_holoterm_run() {
+        const string Common = @"_holoterm_is_background() {
+  if [ -r /proc/self/stat ]; then
+    local pid comm state ppid pgrp session tty tpgid rest
+    read -r pid comm state ppid pgrp session tty tpgid rest < /proc/self/stat
+    [ ""$pgrp"" != ""$tpgid"" ]
+  else
+    case $(sh -c 'ps -o stat= -p $$') in *+*|'') return 1 ;; esac
+  fi
+}
+# シェルを開く呼び出しか (SshCommandLine と同じ読み方)
+_holoterm_opens_shell() {
+  [ ""$1"" = ssh ] || return 0
+  shift
+  local arg flag dest= cmd= tty= skip=
+  for arg; do
+    if [ -n ""$skip"" ]; then skip=; continue; fi
+    case $arg in
+      --) ;;
+      -?*)
+        arg=${arg#-}
+        while [ -n ""$arg"" ]; do
+          flag=${arg%""${arg#?}""}
+          arg=${arg#?}
+          case $flag in
+            [NfGVQOWTns]) return 1 ;;
+            t) tty=1 ;;
+            [bcDEeFIiJLlmopPRSw]) [ -n ""$arg"" ] || skip=1; break ;;
+          esac
+        done ;;
+      *) if [ -z ""$dest"" ]; then dest=1; else cmd=1; break; fi ;;
+    esac
+  done
+  [ -n ""$dest"" ] && { [ -z ""$cmd"" ] || [ -n ""$tty"" ]; }
+}
+_holoterm_run() {
   local name=$1
   shift
   if [ ! -t 0 ] || [ ! -t 1 ]; then command $name ""$@""; return; fi
-  local id=$$$RANDOM saved reply payload
+  local id saved reply payload
+  id=$$$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
   payload=$(printf '%s\0' ""$(_holoterm_which $name)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')
+  # バックグラウンドでは端末の設定も返事の読み取りもできないので、知らせるだけにする
+  if _holoterm_is_background; then
+    if _holoterm_opens_shell $name ""$@""; then
+      # 1 回の書き込みで済む長さに分ける。まとめて書くと、途中にプロンプトの描き直しが入る
+      printf '%s\n' ""$payload"" | fold -w 400 | while IFS= read -r reply; do
+        printf '\033]7777;%s;%s;+;%s\007' ""$_holoterm_token"" ""$id"" ""$reply"" > /dev/tty
+      done
+      printf '\033]7777;%s;%s;bg\007' ""$_holoterm_token"" ""$id"" > /dev/tty
+    else
+      command $name ""$@""
+    fi
+    return
+  fi
   saved=$(stty -g)
   stty -echo
   printf '\033]7777;%s;%s;%s\007' ""$_holoterm_token"" ""$id"" ""$payload"" > /dev/tty

@@ -15,16 +15,18 @@ namespace Holoterm
         const float EnterTime = 0.5f;     // 球体の中へ
         const float CloseTime = 0.5f;     // 接続先のウィンドウが閉じる
         const float ReturnTime = 0.5f;    // 移動元まで戻る
+        const float VisitTime = 0.7f;     // Cmd+Option+↑/↓ で移動する
         const float Ghost = 0.85f;        // 球体やケーブルを見せる間、手前のウィンドウを薄くする割合
 
         Coroutine flight;
-        float viewLevel; // カメラがいる段。移動中は段の間の値になる
+        Vector3 viewPoint; // カメラが見ている点。止まっているときはウィンドウの中心
         float rise;      // 0..1: カメラを浮かせて見下ろす度合い
 
         // (移動先の球体・ケーブル・球体の外までの移動を同時に) → ウィンドウ表示 → 球体の中へ
         IEnumerator Open(TerminalWindow from, TerminalWindow to)
         {
-            float startRise = rise, startGhost = from.Ghosted, start = viewLevel;
+            float startRise = rise, startGhost = from.Ghosted;
+            var start = viewPoint;
             to.CableReveal = 1;
             yield return Timeline(Mathf.Max(SphereTime, CableTime, ApproachTime), time =>
             {
@@ -33,7 +35,7 @@ namespace Holoterm
                 rise = Mathf.Lerp(startRise, 1, appear);
                 to.SphereAmount = appear;
                 to.CableAmount = Ease(time, CableTime);
-                viewLevel = Mathf.Lerp(start, OutsideOf(to.Level), Ease(time, ApproachTime));
+                viewPoint = Vector3.Lerp(start, OutsideOf(to), Ease(time, ApproachTime));
             });
 
             // 外に出たので、ここからは球体の中に入るとケーブルが隠れる
@@ -42,10 +44,10 @@ namespace Holoterm
             from.Ghosted = 0;
             yield return new WaitForSeconds(RevealTime);
 
-            float outside = viewLevel;
+            var outside = viewPoint;
             yield return Tween(EnterTime, t =>
             {
-                viewLevel = Mathf.Lerp(outside, to.Level, t);
+                viewPoint = Vector3.Lerp(outside, to.Center, t);
                 rise = 1 - t;
             });
             flight = null;
@@ -54,7 +56,8 @@ namespace Holoterm
         // ウィンドウが閉じる → 移動元まで止まらずに戻る。戻りながら球体がなくなり、ケーブルが切れる
         IEnumerator Return(TerminalWindow closed, TerminalWindow to)
         {
-            float startRise = rise, startGhost = to.Ghosted, start = viewLevel;
+            float startRise = rise, startGhost = to.Ghosted;
+            var start = viewPoint;
             float sphere = closed.SphereAmount, cable = closed.CableAmount;
             closed.CableReveal = 1; // 戻る間はずっとケーブルを見せる
             yield return new WaitForSeconds(CloseTime);
@@ -62,7 +65,7 @@ namespace Holoterm
             yield return Timeline(Mathf.Max(ReturnTime, SphereTime, CableTime), time =>
             {
                 float move = Ease(time, ReturnTime);
-                viewLevel = Mathf.Lerp(start, to.Level, move);
+                viewPoint = Vector3.Lerp(start, to.Center, move);
                 to.Ghosted = Mathf.Lerp(startGhost, 0, move);
                 rise = Mathf.Lerp(startRise, 0, move);
                 if (closed == null) return; // 球体とケーブルがなくなった時点で破棄される
@@ -72,12 +75,23 @@ namespace Holoterm
             flight = null;
         }
 
-        // 移動先の球体の外で止まる位置。移動元の球体からも出ている所
-        float OutsideOf(int level)
+        // ウィンドウを閉じずに、隣のウィンドウへ移動する。移動中はケーブルを見せる
+        IEnumerator Visit(TerminalWindow to)
         {
-            float fromCenter = radius * 2.7f; // 球体全体が画面に収まる距離
-            return level - (fromCenter - distance) / spacing;
+            float startRise = rise;
+            var start = viewPoint;
+            foreach (var w in windows) w.CableReveal = 1;
+            yield return Tween(VisitTime, t =>
+            {
+                viewPoint = Vector3.Lerp(start, to.Center, t);
+                rise = Mathf.Max(Mathf.Lerp(startRise, 0, t), Mathf.Sin(Mathf.PI * t));
+            });
+            foreach (var w in windows) w.CableReveal = 0;
+            flight = null;
         }
+
+        // 移動先の球体の外で正面を向いて止まる点。球体全体が画面に収まる距離にする
+        Vector3 OutsideOf(TerminalWindow w) => w.Center + Vector3.forward * (distance - radius * 2.7f);
 
         /// <summary>移動の途中で次の移動が始まるときは、関係のないウィンドウを完了した状態にする。</summary>
         void Fly(TerminalWindow subject, IEnumerator sequence)

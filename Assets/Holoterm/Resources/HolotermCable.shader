@@ -1,4 +1,4 @@
-// 接続のケーブル (筒)。uv.x は手前の端からの長さ、uv.y は周方向の 0..1
+// Connection cable (tube). uv.x is the length from the near end, uv.y goes 0..1 around it
 Shader "Holoterm/Cable"
 {
     Properties
@@ -32,24 +32,24 @@ Shader "Holoterm/Cable"
 
             float hash(float n) { return frac(sin(n * 12.9898) * 43758.5453); }
 
-            // 間隔 gap の区画ごとに、長さと明るさの違うデータの塊を 1 つ流す
+            // Sends one block of data, of varying length and brightness, per section of length gap
             float packets(float x, float gap)
             {
                 float id = floor(x / gap);
                 float at = frac(x / gap);
                 float size = 0.15 + 0.55 * hash(id);
-                // 塊の先頭 (x が大きい側) ほど明るくする
+                // Brighter toward the head of the block (larger x)
                 return step(at, size) * (0.25 + 0.75 * at / size) * (0.5 + 0.5 * hash(id + 7));
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
                 float3 cyan = float3(0, 0.94, 1), magenta = float3(0.9, 0.3, 1), red = float3(1, 0.2, 0.35);
-                // 輪郭を明るくして筒に見せる
+                // Brighten the outline so it reads as a tube
                 float rim = 1 - abs(dot(normalize(i.normal), normalize(i.view)));
                 float3 base = lerp(cyan, red, _Lost) * (0.02 + rim * rim * 0.16);
 
-                // 周囲を 12 列に分け、偶数の列は接続先へ、奇数の列は手元へ流す
+                // Split the circumference into 12 lanes: even lanes flow to the remote end, odd lanes come back
                 float lane = floor(i.uv.y * 12);
                 float inside = step(abs(frac(i.uv.y * 12) - 0.5), 0.22);
                 float odd = fmod(lane, 2);

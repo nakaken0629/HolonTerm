@@ -4,7 +4,7 @@
 /obj/
 /Build/
 /UserSettings/
-# Unity が自動で作る空フォルダ
+# Empty folders that Unity creates on its own
 /Assets/Resources.meta
 /Assets/Resources/
 *.csproj

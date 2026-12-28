@@ -3,15 +3,15 @@ using UnityEngine;
 namespace Holoterm
 {
     /// <summary>
-    /// 開かせたウィンドウと接続先のウィンドウの球体を、最短距離で結ぶ太いケーブル。中をデータが流れ続ける。
-    /// カメラがどちらかの球体の中にいる間は見せない。
+    /// Thick cable joining the spheres of a window and its connection by the shortest path. Data keeps flowing inside.
+    /// Not shown while the camera is inside a sphere.
     /// </summary>
     sealed class Cable : MonoBehaviour
     {
         const int Sides = 24;
-        const float Thickness = 65; // 半径
+        const float Thickness = 65; // radius
 
-        /// <summary>カメラがいちばん近い球体からどれだけ外にいるか。中にいれば 0 以下。</summary>
+        /// <summary>How far the camera is outside the nearest sphere. 0 or less when inside.</summary>
         public static float CameraOutside;
 
         TerminalWindow from, to;
@@ -46,19 +46,19 @@ namespace Holoterm
             view.sharedMaterial = material;
         }
 
-        // ウィンドウとカメラが動いた後に形を作る
+        // Build the shape after the windows and the camera have moved
         void LateUpdate()
         {
             if (from == null || to == null) { Destroy(gameObject); return; }
 
-            // 中心どうしを結ぶ直線の、球の表面から表面まで。接続先が開くにつれて伸びる
+            // The straight line between the centers, from surface to surface. Grows as the connection opens
             var between = to.Center - from.Center;
             var direction = between.normalized;
             var start = from.Center + direction * from.Radius;
             float full = Mathf.Max(0, between.magnitude - from.Radius - to.Radius);
             float length = full * to.CableAmount;
 
-            // すべての球の外へ出るほど濃くする
+            // Gets denser the farther the camera is outside all spheres
             float alpha = Mathf.Max(to.CableReveal, Mathf.SmoothStep(0, 1, CameraOutside / (from.Radius * 0.15f)));
             view.enabled = alpha > 0 && length > 0;
             if (!view.enabled) return;
@@ -80,7 +80,7 @@ namespace Holoterm
             mesh.uv = uv;
             mesh.RecalculateBounds();
 
-            // 手前のウィンドウより下、奥のウィンドウより上に描く
+            // Draw below the nearer window and above the farther one
             view.sortingOrder = 1000 - from.Level * 10 - 5;
             material.SetFloat("_Lost", to.Disconnected ? 1 : 0);
             material.SetFloat("_Alpha", alpha);

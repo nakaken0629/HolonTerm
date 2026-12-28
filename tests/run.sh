@@ -1,5 +1,5 @@
 #!/bin/sh
-# Unity 同梱の Mono で Core を単体テストする
+# Unit test Core with the Mono bundled with Unity
 set -eu
 cd "$(dirname "$0")/.."
 UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.4.2f1/Unity.app}"

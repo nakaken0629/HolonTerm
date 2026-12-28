@@ -2,7 +2,7 @@ namespace Holoterm.Core
 {
     public static class CharWidth
     {
-        /// <summary>占有するセル数。0 は結合文字など。</summary>
+        /// <summary>Number of cells a character occupies. 0 for combining characters and the like.</summary>
         public static int Of(int c)
         {
             if (c < 0x300) return 1;

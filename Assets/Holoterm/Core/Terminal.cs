@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Holoterm.Core
 {
-    /// <summary>VT100 / xterm の主要なシーケンスを解釈して画面を更新する。</summary>
+    /// <summary>Interprets the main VT100 / xterm sequences and updates the screen.</summary>
     public sealed class Terminal
     {
         public int Cols { get; private set; }
@@ -13,11 +13,11 @@ namespace Holoterm.Core
         const int HistoryLimit = 5000;
         readonly List<Cell[]> history = new List<Cell[]>();
         public int HistoryCount => history.Count;
-        /// <summary>これまでに履歴へ送った行数。表示位置を固定するのに使う。</summary>
+        /// <summary>Lines sent to history so far. Used to keep the view position fixed.</summary>
         public long HistoryPushed { get; private set; }
         public bool AlternateScreen => Screen == alt;
 
-        /// <summary>offset 行だけ過去にさかのぼって表示したときの (x, y) のセル。</summary>
+        /// <summary>The cell at (x, y) when viewing offset lines back in history.</summary>
         public Cell ViewCell(int x, int y, int offset)
         {
             int row = y - offset;
@@ -25,15 +25,15 @@ namespace Holoterm.Core
             var line = history[history.Count + row];
             return x < line.Length ? line[x] : new Cell { Ch = ' ', Style = Style.Plain };
         }
-        /// <summary>画面の offset 行さかのぼった表示で、y 行目にある行の通し番号。</summary>
+        /// <summary>Line number of row y in a view scrolled offset lines back.</summary>
         public long LineId(int y, int offset) => HistoryPushed + y - offset;
 
-        /// <summary>通し番号の行。捨てられた行や画面の外は null。</summary>
+        /// <summary>The line with that number. Null for discarded lines and lines outside the screen.</summary>
         public Cell[] Line(long id)
         {
             long index = id - (HistoryPushed - history.Count);
             if (index < 0 || index >= history.Count + Rows) return null;
-            // 全画面アプリの表示は、通常画面の履歴とはつながらない
+            // A full-screen application's display is not connected to the normal screen's history
             if (index < history.Count) return AlternateScreen ? null : history[(int)index];
             return Screen.Line((int)index - history.Count);
         }
@@ -45,10 +45,10 @@ namespace Holoterm.Core
         public bool BracketedPaste { get; private set; }
         public int Version { get; private set; }
 
-        /// <summary>端末からシェルへの応答。</summary>
+        /// <summary>Replies from the terminal to the shell.</summary>
         public event Action<string> Reply;
 
-        /// <summary>OSC の中身 (ESC ] と終端を除く)。</summary>
+        /// <summary>Contents of an OSC (without ESC ] and the terminator).</summary>
         public event Action<string> Osc;
 
         readonly StringBuilder osc = new StringBuilder();
@@ -81,11 +81,11 @@ namespace Holoterm.Core
         {
             history.Add(line);
             HistoryPushed++;
-            // 1 行ごとに詰め直さないよう、まとめて捨てる
+            // Discard in bulk so the list is not compacted on every line
             if (history.Count > HistoryLimit + 500) history.RemoveRange(0, history.Count - HistoryLimit);
         }
 
-        /// <summary>通常画面の一番上からあふれる行は履歴に残す。</summary>
+        /// <summary>Lines that overflow the top of the normal screen are kept in history.</summary>
         void ScrollUp(int n)
         {
             if (Screen == main && top == 0)
@@ -99,7 +99,7 @@ namespace Holoterm.Core
             bool onAlt = Screen == alt;
             int mainY = onAlt ? savedMain.y : CursorY;
 
-            // 縮むときはカーソル行が残るように上を履歴へ送り、広がるときは履歴から戻す
+            // When shrinking, push lines above into history so the cursor line stays; when growing, pull them back
             int drop = Math.Max(0, mainY - (rows - 1));
             for (int y = 0; y < drop; y++) PushHistory(main.Line(y));
             int pull = drop == 0 ? Math.Max(0, Math.Min(rows - Rows, history.Count)) : 0;
@@ -211,7 +211,7 @@ namespace Holoterm.Core
             if (width == 0) return;
             if (wrapPending || (width == 2 && CursorX == Cols - 1 && autoWrap))
             {
-                // コピーで行をつなげられるように、折り返した位置を残す
+                // Remember where the line wrapped so that copying can join it again
                 int last = wrapPending ? CursorX : CursorX - 1;
                 if (last >= 0)
                 {
@@ -224,7 +224,7 @@ namespace Holoterm.Core
             }
             if (CursorX + width > Cols) CursorX = Cols - width;
 
-            // 全角文字を半分だけ上書きした場合は残り半分も消す
+            // Overwriting half of a wide character also erases the other half
             if (Screen[CursorX, CursorY].Ch == Cell.Continuation && CursorX > 0)
                 Screen.Erase(CursorY, CursorX - 1, CursorX, style);
             int end = CursorX + width;
@@ -257,7 +257,7 @@ namespace Holoterm.Core
             var body = csi.ToString();
             char prefix = '\0';
             if (body.Length > 0 && body[0] >= '<' && body[0] <= '?') { prefix = body[0]; body = body.Substring(1); }
-            // 中間バイトを持つシーケンス (カーソル形状の指定など) は対象外
+            // Sequences with intermediate bytes (cursor shape and the like) are not handled
             foreach (var ch in body) if (ch < '0' || ch > ';') return;
 
             var p = new List<int>();

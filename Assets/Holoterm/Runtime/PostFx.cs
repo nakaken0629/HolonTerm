@@ -19,7 +19,7 @@ namespace Holoterm
                 chain[i] = RenderTexture.GetTemporary(Mathf.Max(1, w), Mathf.Max(1, h), 0, source.format);
                 Graphics.Blit(i == 0 ? source : chain[i - 1], chain[i], material, i == 0 ? 0 : 1);
             }
-            // 小さい方から順に引き伸ばして足し、広がりのある光にする
+            // Scale up from the smallest and add, giving a widely spread glow
             for (int i = Levels - 1; i > 0; i--)
             {
                 var sum = RenderTexture.GetTemporary(chain[i - 1].width, chain[i - 1].height, 0, source.format);

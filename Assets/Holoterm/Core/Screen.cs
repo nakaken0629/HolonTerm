@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Holoterm.Core
 {
     [Flags]
-    public enum CellFlags : byte { None = 0, Bold = 1, Underline = 2, Inverse = 4, Wrapped = 8 } // Wrapped: この文字の後で折り返して次の行へ続く
+    public enum CellFlags : byte { None = 0, Bold = 1, Underline = 2, Inverse = 4, Wrapped = 8 } // Wrapped: the line continues on the next one after this character
 
-    /// <summary>色は -1 が既定色、0-255 がパレット、RgbFlag 付きが 24bit 色。</summary>
+    /// <summary>Color: -1 is the default, 0-255 the palette, and RgbFlag marks 24-bit color.</summary>
     public struct Style
     {
         public const int Default = -1;
@@ -18,7 +18,7 @@ namespace Holoterm.Core
 
     public struct Cell
     {
-        public const int Continuation = 0; // 全角文字の右半分
+        public const int Continuation = 0; // right half of a wide character
         public int Ch;
         public Style Style;
     }
@@ -37,12 +37,12 @@ namespace Holoterm.Core
             for (int y = 0; y < rows; y++) lines[y] = NewLine(Style.Plain);
         }
 
-        /// <summary>画面から押し出される前の行を取り出す。</summary>
+        /// <summary>Takes a line before it is pushed off the screen.</summary>
         public Cell[] Line(int y) => lines[y];
 
         /// <summary>
-        /// 先頭の drop 行を捨て、prepend を上に足してから rows 行に切り詰めるか空行で埋める。
-        /// 幅を縮めても行の中身は残し、広げ直したときに戻るようにする。
+        /// Drops the first drop lines, puts prepend on top, then cuts or pads with blank lines to rows lines.
+        /// Line contents are kept when the width shrinks, so they come back when it grows again.
         /// </summary>
         public void Resize(int cols, int rows, int drop, IList<Cell[]> prepend)
         {
@@ -87,7 +87,7 @@ namespace Holoterm.Core
         public void Erase(int y, int from, int to, Style s) =>
             Fill(lines[y], Math.Max(0, from), to >= Cols ? lines[y].Length : to, s);
 
-        /// <summary>[top, bottom] を n 行ずらす。正で上へ、負で下へ。</summary>
+        /// <summary>Shifts [top, bottom] by n lines. Positive is up, negative is down.</summary>
         public void Scroll(int top, int bottom, int n, Style s)
         {
             int height = bottom - top + 1;
@@ -104,7 +104,7 @@ namespace Holoterm.Core
             }
         }
 
-        /// <summary>正で挿入、負で削除。</summary>
+        /// <summary>Positive inserts, negative deletes.</summary>
         public void ShiftChars(int y, int x, int n, Style s)
         {
             var line = lines[y];

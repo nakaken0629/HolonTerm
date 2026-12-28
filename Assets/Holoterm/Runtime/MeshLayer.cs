@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Holoterm
 {
-    /// <summary>四角形を積んで 1 枚のメッシュにする。</summary>
+    /// <summary>Collects quads into one mesh.</summary>
     sealed class MeshLayer
     {
         readonly List<Vector3> vertices = new List<Vector3>();
@@ -38,7 +38,7 @@ namespace Holoterm
             Quad(new Vector3(x0, y0), new Vector3(x0, y1), new Vector3(x1, y1), new Vector3(x1, y0),
                  default, default, default, default, color);
 
-        /// <summary>奥行き z の、下端と上端で色が変わる四角形。</summary>
+        /// <summary>A quad at depth z whose color changes from bottom to top.</summary>
         public void Gradient(float x0, float y0, float x1, float y1, float z, Color32 bottom, Color32 top)
         {
             Quad(new Vector3(x0, y0, z), new Vector3(x0, y1, z), new Vector3(x1, y1, z), new Vector3(x1, y0, z),
@@ -47,7 +47,7 @@ namespace Holoterm
             colors[colors.Count - 2] = top;
         }
 
-        /// <summary>左下、左上、右上、右下の順。</summary>
+        /// <summary>In the order bottom left, top left, top right, bottom right.</summary>
         public void Quad(Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br,
                          Vector2 uvBl, Vector2 uvTl, Vector2 uvTr, Vector2 uvBr, Color32 color)
         {

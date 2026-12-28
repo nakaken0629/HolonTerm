@@ -6,8 +6,8 @@ using System.Security.Cryptography;
 namespace Holoterm.Core
 {
     /// <summary>
-    /// ローカルシェルに ssh / telnet のラッパー関数を入れる (zsh と bash)。
-    /// 関数なので、対象は対話シェルで打ったコマンドだけ。git や scp には影響しない。
+    /// Adds ssh / telnet wrapper functions to the local shell (zsh and bash).
+    /// Being functions, they only affect commands typed in an interactive shell, not git or scp.
     /// </summary>
     public sealed class ShellIntegration
     {
@@ -33,13 +33,13 @@ namespace Holoterm.Core
         }
 
         /// <summary>
-        /// 接続先で実行する POSIX sh のスクリプト。ラッパー関数を入れてログインシェルを開く。
-        /// 対応は sh / ash / dash / bash / zsh。ほかのシェルはそのまま開く。
+        /// The POSIX sh script run on the remote host. It installs the wrapper functions and opens a login shell.
+        /// Supports sh / ash / dash / bash / zsh. Other shells are opened as they are.
         /// </summary>
         public static string Bootstrap(string token) =>
             RemoteHead + "_holoterm_token=" + token + "\n" + RemoteFunctions + Common + RemoteTail;
 
-        // 一時ファイルは読み込んだ直後に消す。合言葉は環境変数にしない
+        // Temporary files are removed right after they are read. The secret never goes into the environment
         const string RemoteHead = @"d=$(mktemp -d ""${TMPDIR:-/tmp}/holoterm.XXXXXX"") || exec ""${SHELL:-/bin/sh}"" -l
 [ -f /etc/motd ] && [ ! -f ""$HOME/.hushlogin"" ] && cat /etc/motd
 cat > ""$d/rc"" <<'HOLOTERM_RC'
@@ -96,10 +96,10 @@ esac
         {
             env["HOLOTERM_TOKEN"] = Token;
             env["HOLOTERM_DIR"] = directory;
-            // zsh: 一時的に ZDOTDIR を差し替え、.zshenv の中で元に戻す
+            // zsh: swap ZDOTDIR temporarily and restore it inside .zshenv
             if (env.TryGetValue("ZDOTDIR", out var original)) env["HOLOTERM_ZDOTDIR"] = original;
             env["ZDOTDIR"] = directory;
-            // bash: 最初のプロンプトで読み込ませる
+            // bash: load it at the first prompt
             env["PROMPT_COMMAND"] = "[ -n \"$HOLOTERM_DIR\" ] && . \"$HOLOTERM_DIR/holoterm.bash\"";
         }
 
@@ -114,7 +114,7 @@ fi
 unset PROMPT_COMMAND HOLOTERM_TOKEN HOLOTERM_DIR
 ";
 
-        // ユーザーの設定がすべて読まれた後 (最初のプロンプト) に定義する
+        // Define after all of the user's settings have been read (at the first prompt)
         const string Zsh = @"typeset -g _holoterm_token=$HOLOTERM_TOKEN
 _holoterm_which() { whence -p $1 }
 _holoterm_install() {
@@ -139,7 +139,7 @@ done
 unset _holoterm_c PROMPT_COMMAND HOLOTERM_TOKEN HOLOTERM_DIR
 ";
 
-        // holoterm に接続内容を通知し、子ウィンドウが閉じて返事が来るまで待つ
+        // Tell holoterm what to connect to, then wait until the child window closes and the reply arrives
         const string Common = @"_holoterm_is_background() {
   if [ -r /proc/self/stat ]; then
     local pid comm state ppid pgrp session tty tpgid rest
@@ -149,7 +149,7 @@ unset _holoterm_c PROMPT_COMMAND HOLOTERM_TOKEN HOLOTERM_DIR
     case $(sh -c 'ps -o stat= -p $$') in *+*|'') return 1 ;; esac
   fi
 }
-# シェルを開く呼び出しか (SshCommandLine と同じ読み方)
+# Does this call open a shell? (reads the arguments the way SshCommandLine does)
 _holoterm_opens_shell() {
   [ ""$1"" = ssh ] || return 0
   shift
@@ -181,10 +181,10 @@ _holoterm_run() {
   local id saved reply payload
   id=$$$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
   payload=$(printf '%s\0' ""$(_holoterm_which $name)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')
-  # バックグラウンドでは端末の設定も返事の読み取りもできないので、知らせるだけにする
+  # In the background the terminal settings and the reply are out of reach, so only notify
   if _holoterm_is_background; then
     if _holoterm_opens_shell $name ""$@""; then
-      # 1 回の書き込みで済む長さに分ける。まとめて書くと、途中にプロンプトの描き直しが入る
+      # Split into pieces that each go out in one write. In one go, a prompt redraw lands in the middle
       printf '%s\n' ""$payload"" | fold -w 400 | while IFS= read -r reply; do
         printf '\033]7777;%s;%s;+;%s\007' ""$_holoterm_token"" ""$id"" ""$reply"" > /dev/tty
       done

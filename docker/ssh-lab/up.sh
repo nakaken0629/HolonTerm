@@ -1,5 +1,5 @@
 #!/bin/sh
-# 使い捨ての鍵と ssh 設定を作ってから、5 個のコンテナを起動する
+# Create a throwaway key and ssh config, then start the five containers
 set -eu
 cd "$(dirname "$0")"
 mkdir -p keys
@@ -14,4 +14,4 @@ mkdir -p keys
 } > ssh_config
 
 docker compose up -d --build "$@"
-echo "接続: ssh -F '$PWD/ssh_config' container-1"
+echo "Connect: ssh -F '$PWD/ssh_config' container-1"

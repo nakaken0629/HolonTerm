@@ -1,4 +1,4 @@
-// 背景用の加算合成。頂点色をそのまま光として足す
+// Additive blending for the background. Vertex colors are added as light
 Shader "Holoterm/Glow"
 {
     Properties { _Color ("Tint", Color) = (1, 1, 1, 1) }

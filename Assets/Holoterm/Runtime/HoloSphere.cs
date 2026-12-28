@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Holoterm
 {
-    /// <summary>ウィンドウを丸ごと包む球体。奥の面はウィンドウより先に、手前の面は後に描く。</summary>
+    /// <summary>Sphere that encloses a window. The far side is drawn before the window, the near side after.</summary>
     sealed class HoloSphere
     {
         const int Around = 64, Down = 32;
@@ -13,7 +13,7 @@ namespace Holoterm
 
         readonly GameObject root = new GameObject("Sphere");
         readonly Renderer far, near;
-        // アプリの終了時は球体が先に破棄されるので、素材は別に持っておく
+        // On application exit the sphere is destroyed first, so keep the materials separately
         readonly Material farMaterial, nearMaterial;
 
         public HoloSphere()
@@ -53,7 +53,7 @@ namespace Holoterm
             if (root != null) Object.Destroy(root);
         }
 
-        // 半径 1 の球。面は外から見て時計回りを表にする
+        // Sphere of radius 1. Faces are front when clockwise seen from outside
         static Mesh Build()
         {
             var vertices = new Vector3[(Around + 1) * (Down + 1)];

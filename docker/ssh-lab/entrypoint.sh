@@ -2,12 +2,12 @@
 set -eu
 ssh-keygen -A >/dev/null
 
-# 共有の使い捨て鍵を置く。コンテナ同士もこの鍵で接続する
+# Install the shared throwaway key. Containers connect to each other with it too
 home=/home/holo
 install -d -m 700 -o holo -g holo "$home/.ssh"
 install -m 600 -o holo -g holo /keys/id_ed25519 "$home/.ssh/id_ed25519"
 install -m 600 -o holo -g holo /keys/id_ed25519.pub "$home/.ssh/authorized_keys"
-# ホスト鍵は作り直すたびに変わるので検証しない (テスト環境専用の設定)
+# Host keys change on every rebuild, so do not verify them (a setting for this test environment only)
 printf 'Host container-*\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n' > "$home/.ssh/config"
 chown holo:holo "$home/.ssh/config"
 

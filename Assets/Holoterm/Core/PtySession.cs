@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace Holoterm.Core
 {
-    /// <summary>子プロセス 1 つ分の PTY。全メソッドは同じスレッドから呼ぶ。</summary>
+    /// <summary>The PTY of one child process. Call every method from the same thread.</summary>
     public sealed class PtySession : IDisposable
     {
         const string Lib = "holopty";
@@ -31,7 +31,7 @@ namespace Holoterm.Core
             var env = BaseEnvironment();
             integration?.Apply(env);
 
-            // argv[0] を "-zsh" の形にするとログインシェルになる
+            // An argv[0] such as "-zsh" makes it a login shell
             var argv = new[] { "-" + shell.Substring(shell.LastIndexOf('/') + 1) };
             return Start(shell, argv, env, Environment.GetEnvironmentVariable("HOME"), cols, rows);
         }
@@ -44,7 +44,7 @@ namespace Holoterm.Core
             env["TERM"] = "xterm-256color";
             env["COLORTERM"] = "truecolor";
             env["TERM_PROGRAM"] = "holoterm";
-            // Finder から起動した場合は LANG が無く、日本語が化ける
+            // There is no LANG when launched from Finder, which garbles non-ASCII text
             if (!env.ContainsKey("LANG")) env["LANG"] = "ja_JP.UTF-8";
             return env;
         }
@@ -59,11 +59,11 @@ namespace Holoterm.Core
 
             var s = new PtySession();
             s.fd = holopty_spawn(path, args.ToArray(), envp.ToArray(), cwd, cols, rows, out s.pid);
-            if (s.fd < 0) throw new InvalidOperationException("起動できません: " + path);
+            if (s.fd < 0) throw new InvalidOperationException("Could not start: " + path);
             return s;
         }
 
-        /// <summary>Read が -1 を返した後の終了コード。まだ終了していなければ null。</summary>
+        /// <summary>Exit code once Read has returned -1. Null if the process has not exited yet.</summary>
         public int? TryGetExitCode()
         {
             if (pid > 0)
@@ -71,12 +71,12 @@ namespace Holoterm.Core
                 int code = holopty_wait(pid);
                 if (code < 0) return null;
                 exitCode = code;
-                pid = 0; // 回収済みの pid には二度とシグナルを送らない
+                pid = 0; // never signal a reaped pid again
             }
             return exitCode;
         }
 
-        /// <summary>読めた分を返す。0 はデータなし、-1 はシェル終了。</summary>
+        /// <summary>Returns what could be read. 0 means no data, -1 means the shell has exited.</summary>
         public int Read(byte[] buf)
         {
             if (fd < 0) return -1;

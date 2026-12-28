@@ -9,28 +9,28 @@ namespace Holoterm
 {
     public sealed partial class HolotermApp : MonoBehaviour
     {
-        const float Margin = 1.25f; // ウィンドウの外に背景を見せる余白
+        const float Margin = 1.25f; // room around the window that shows the background
         const float ResizeDelay = 0.15f;
-        const float Spacing = 4;      // ウィンドウを開く奥行きの間隔 (基準の距離の何倍か)
-        const float Inside = 0.92f;   // カメラをウィンドウから離す距離 (球体の半径の何倍か)。1 未満で球体の中になる
-        const float BaseFov = 40;     // 間隔と浮かせる高さの基準にする視野角
-        const float Lift = 0.25f;      // 移動中にカメラを浮かせて、ケーブルを見下ろす高さ
+        const float Spacing = 4;      // depth between windows (times the base distance)
+        const float Inside = 0.92f;   // camera distance from the window (times the sphere radius). Below 1 is inside the sphere
+        const float BaseFov = 40;     // field of view that the spacing and lift are based on
+        const float Lift = 0.25f;      // how high the camera rises while moving, to look down on the cable
 
-        /// <summary>開いた順。末尾が最前面でフォーカスを持つ。</summary>
+        /// <summary>In the order they were opened.</summary>
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
         Vector2Int grid;
-        float zoom = 1;           // Cmd +/- で変える文字の倍率
+        float zoom = 1;           // text scale, changed with Cmd +/-
         Vector2Int screenSize;
         float resizeAt = -1;
         string composition = "";
-        bool composing;           // このフレームか直前のフレームで変換中
+        bool composing;           // input method composition in this frame or the previous one
         string debugComposition;
         readonly HashSet<TerminalWindow> replied = new HashSet<TerminalWindow>();
-        TerminalWindow current; // 見ているウィンドウ
+        TerminalWindow current; // the window being viewed
         Camera cam;
         Cyberspace space;
-        float distance = 1, radius = 1, spacing = 1; // 直前のフレームの値
-        Vector2 look, mouse; // 画面中央を 0 とした -1..1
+        float distance = 1, radius = 1, spacing = 1; // values of the last frame
+        Vector2 look, mouse; // -1..1 with the screen center at 0
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() => new GameObject("Holoterm").AddComponent<HolotermApp>();
@@ -39,7 +39,7 @@ namespace Holoterm
         {
             Application.runInBackground = true;
             Application.targetFrameRate = 60;
-            QualitySettings.antiAliasing = 4; // 傾いた細い線が途切れないようにする
+            QualitySettings.antiAliasing = 4; // keeps thin tilted lines from breaking up
 
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
@@ -76,7 +76,7 @@ namespace Holoterm
             return a;
         }
 
-        // 同じ段の球体と重ならない位置。接続元の正面が空いていなければ、左右へランダムにずらす
+        // A position that does not overlap a sphere at the same depth. If straight ahead is taken, shift randomly left or right
         Vector2 FreeOffset(TerminalWindow parent, int level)
         {
             var offset = parent.Offset;
@@ -84,7 +84,7 @@ namespace Holoterm
             {
                 float side = UnityEngine.Random.value < 0.5f ? -1 : 1;
                 float angle = UnityEngine.Random.Range(-25f, 25f) * Mathf.Deg2Rad;
-                float length = UnityEngine.Random.Range(2.4f, 3.2f) + i * 0.1f; // 混んでいれば遠くへ
+                float length = UnityEngine.Random.Range(2.4f, 3.2f) + i * 0.1f; // go farther when crowded
                 offset = parent.Offset + new Vector2(side * Mathf.Cos(angle), Mathf.Sin(angle)) * length;
             }
             return offset;
@@ -94,7 +94,7 @@ namespace Holoterm
         {
             if (!request.OpensShell())
             {
-                // バックグラウンドの呼び出し元は返事を待っていない。送ると入力欄に打ち込まれる
+                // A background caller is not waiting for a reply. Sending one would type it into its prompt
                 if (!request.Background) parent.Send(OpenRequest.Response(request.Id, "pass"));
                 return;
             }
@@ -110,7 +110,7 @@ namespace Holoterm
                 child.OpenRequested += OnOpenRequested;
                 windows.Add(child);
                 Cable.Connect(parent, child);
-                current = child; // 新しく開いた接続先を見に行く
+                current = child; // go and view the new connection
                 parent.LastChild = child;
                 Fly(child, Open(parent, child));
             }
@@ -122,7 +122,7 @@ namespace Holoterm
             }
         }
 
-        // 画面の 1 ピクセルがメッシュの何単位か。Retina 以外では文字を小さめにする
+        // Mesh units per screen pixel. Text is a little smaller on non-Retina screens
         float UnitsPerPixel => 1 / (zoom * (UnityEngine.Screen.dpi > 150 ? 0.8f : 0.5f));
 
         Vector2 ViewSize => new Vector2(UnityEngine.Screen.width, UnityEngine.Screen.height) * UnitsPerPixel;
@@ -135,7 +135,7 @@ namespace Holoterm
             if (size != screenSize)
             {
                 screenSize = size;
-                resizeAt = Time.unscaledTime + ResizeDelay; // ドラッグ中は何度も変えない
+                resizeAt = Time.unscaledTime + ResizeDelay; // do not resize repeatedly while dragging
             }
             if (resizeAt < 0 || Time.unscaledTime < resizeAt) return;
             resizeAt = -1;
@@ -154,7 +154,7 @@ namespace Holoterm
             if (e.type != EventType.KeyDown || !e.command) return false;
             switch (e.keyCode)
             {
-                // JIS キーボードの + は ; のキー
+                // On JIS keyboards + is on the ; key
                 case KeyCode.Equals: case KeyCode.Plus: case KeyCode.Semicolon: case KeyCode.KeypadPlus: SetZoom(zoom * 1.1f); return true;
                 case KeyCode.Minus: case KeyCode.KeypadMinus: SetZoom(zoom / 1.1f); return true;
                 case KeyCode.Alpha0: case KeyCode.Keypad0: SetZoom(1); return true;
@@ -182,7 +182,7 @@ namespace Holoterm
 
             foreach (var w in windows.ToArray())
             {
-                // 閉じ始めた時点でラッパーに返事をして、親にフォーカスを戻す
+                // As soon as a window starts closing, reply to the wrapper and give focus back to the parent
                 if (w.Closing && replied.Add(w))
                 {
                     if (w.Connection == null)
@@ -190,7 +190,7 @@ namespace Holoterm
                     else if (!w.Background && w.Parent != null && !w.Parent.Closing)
                         w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
 
-                    // 見ているウィンドウが閉じたら接続元へ戻る。見ていないものは、そのまま消す
+                    // If the viewed window closes, go back to where it came from. Others just disappear
                     var next = OpenAncestor(w) ?? windows.Find(o => !o.Closing);
                     if (w == current && next != null)
                     {
@@ -211,20 +211,20 @@ namespace Holoterm
             if (windows.Count == 0) Application.Quit();
             foreach (var w in windows) w.Waiting = windows.Exists(o => o.Parent == w && !o.Background && !o.Closing);
 
-            // ウィンドウ全体が余白つきで収まるようにする。画面に合わせて桁数を決めるので、通常は 1 単位の表示サイズが一定になる
+            // Fit the whole window with a margin. Columns and rows follow the screen, so one unit normally stays one size on screen
             var frame = Focused != null ? Focused.PixelSize : windows.Count > 0 ? windows[0].PixelSize : ViewSize;
             float height = Mathf.Max(ViewSize.y, Mathf.Max(frame.y, frame.x / cam.aspect) * 1.1f);
 
-            // 球体は枠の飾り (外へ 30、奥へ 70) まで含めてぎりぎりの大きさ。
-            // カメラはその中に置き、視野角を広げてウィンドウの見た目の大きさを保つ
+            // The sphere just fits the window including its frame decorations (30 outward, 70 in depth).
+            // The camera sits inside it, and the field of view is widened to keep the window's apparent size
             radius = new Vector3(frame.x / 2 + 30, frame.y / 2 + 30, 70).magnitude + 10;
             distance = radius * Inside;
             cam.fieldOfView = 2 * Mathf.Atan(height * 0.5f / distance) * Mathf.Rad2Deg;
 
-            // マウスの位置に合わせて視点を少し回り込ませる
-            // 文字を選択している間は視点を止めて、狙った位置がずれないようにする
+            // Swing the viewpoint a little with the mouse position
+            // Hold the viewpoint while selecting text so the target does not move
             if (Focused == null || !Focused.Dragging) look = Vector2.Lerp(look, mouse, 1 - Mathf.Exp(-4 * Time.deltaTime));
-            // 視野角が広いぶん遠近が強く出るので、回り込む角度はカメラが近いほど小さくする
+            // The wide field of view exaggerates perspective, so swing less the closer the camera is
             float baseDistance = height * 0.5f / Mathf.Tan(BaseFov * 0.5f * Mathf.Deg2Rad);
             float sway = Mathf.Min(1, distance / baseDistance);
             var rotation = Quaternion.Euler(-look.y * 3 * sway, look.x * 5 * sway, 0);
@@ -233,7 +233,7 @@ namespace Holoterm
             spacing = Mathf.Max(baseDistance * Spacing, radius * 3);
             cam.farClipPlane = Mathf.Max(20000, spacing * 2);
             if (flight == null && focused != null) viewPoint = focused.CenterAt(spacing, radius);
-            float viewLevel = viewPoint.z / spacing; // 移動中は段の間の値になる
+            float viewLevel = viewPoint.z / spacing; // between levels while moving
             foreach (var w in windows) w.Place(spacing, radius, viewLevel, w == focused);
             space.Travel(viewPoint.z);
             float between = Mathf.Sin(Mathf.Repeat(viewLevel, 1) * Mathf.PI);
@@ -264,7 +264,7 @@ namespace Holoterm
             else if (!HandleZoom(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
         }
 
-        // Cmd+Option と矢印で、ウィンドウを閉じずに移動する。↑ 接続先、↓ 接続元、←→ 同じ接続元の別の接続先
+        // Cmd+Option and arrows move without closing: up to the connection, down to the origin, left/right to a sibling
         bool HandleSwitch(Event e)
         {
             if (e.type != EventType.KeyDown || !e.command || !e.alt) return false;
@@ -274,7 +274,7 @@ namespace Holoterm
             switch (e.keyCode)
             {
                 case KeyCode.UpArrow:
-                    // 待っている接続、最後に見た接続、新しい接続の順に選ぶ
+                    // Choose the waiting connection, then the last viewed one, then the newest
                     var children = windows.FindAll(w => !w.Closing && OpenAncestor(w) == from);
                     to = children.Find(w => w.Parent == from && !w.Background)
                          ?? (children.Contains(from.LastChild) ? from.LastChild : null)
@@ -303,7 +303,7 @@ namespace Holoterm
             return true;
         }
 
-        // クリップボードは書き換えず、実際のマウス操作と同じ入口を通す
+        // Goes through the same entry point as real mouse input, without touching the clipboard
         void DebugSelect(bool drag, int[] v)
         {
             var w = Focused;
@@ -319,11 +319,11 @@ namespace Holoterm
             Debug.Log("[selected]" + w.SelectedText + "[/selected]");
         }
 
-        // 開発ビルドの動作確認用: -holotermType <入力> -holotermShot <png>
-        // -holotermDrag <桁,行,桁,行> -holotermClick <桁,行,回数> (選んだ内容はログに出す)
-        // -holotermKey <up|down|left|right> は Cmd+Option と矢印を押す
-        // -holotermScroll <行数> -holotermZoom <倍率> -holotermSize <幅x高さ> -holotermCompose <変換中の文字>
-        // 指定した順に 3 秒おきに実行し、最後に終了する
+        // For checking development builds: -holotermType <input> -holotermShot <png>
+        // -holotermDrag <col,row,col,row> -holotermClick <col,row,count> (the selection is logged)
+        // -holotermKey <up|down|left|right> presses Cmd+Option and the arrow
+        // -holotermScroll <lines> -holotermZoom <factor> -holotermSize <WxH> -holotermCompose <composition text>
+        // Runs them in the given order, 3 seconds apart, then quits
         IEnumerator DebugCapture()
         {
             var args = Environment.GetCommandLineArgs();
@@ -333,7 +333,7 @@ namespace Holoterm
             {
                 string key = args[i], value = args[i + 1];
                 if (!key.StartsWith("-holoterm")) continue;
-                if (key == "-holotermDelay") { delay = float.Parse(value); continue; } // 次の操作までの秒数
+                if (key == "-holotermDelay") { delay = float.Parse(value); continue; } // seconds until the next action
                 yield return new WaitForSeconds(delay);
                 delay = 3;
                 switch (key)

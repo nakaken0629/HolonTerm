@@ -1,4 +1,4 @@
-// holoterm 用の最小 PTY プラグイン (macOS)
+// Minimal PTY plugin for holoterm (macOS)
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <util.h>
 
-// 成功で master fd、失敗で -1。fork 後の子は async-signal-safe な関数だけを呼ぶ
+// Returns the master fd, or -1 on failure. After fork the child calls only async-signal-safe functions
 int holopty_spawn(const char *path, char *const argv[], char *const envp[],
                   const char *cwd, int cols, int rows, int *pid_out) {
     struct winsize ws = {.ws_row = rows, .ws_col = cols};
@@ -32,7 +32,7 @@ int holopty_spawn(const char *path, char *const argv[], char *const envp[],
     return master;
 }
 
-// >0: 読めたバイト数 / 0: データなし / -1: 切断
+// >0: bytes read / 0: no data / -1: disconnected
 int holopty_read(int fd, unsigned char *buf, int len) {
     ssize_t n = read(fd, buf, len);
     if (n > 0) return (int)n;
@@ -51,7 +51,7 @@ int holopty_resize(int fd, int cols, int rows) {
     return ioctl(fd, TIOCSWINSZ, &ws);
 }
 
-// 終了コードを返す (シグナル終了は 128+番号)。まだ終了していなければ -1
+// Returns the exit code (128 + number for signals). -1 if it has not exited yet
 int holopty_wait(int pid) {
     int status;
     pid_t r = waitpid(pid, &status, WNOHANG);

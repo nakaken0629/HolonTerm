@@ -1,4 +1,4 @@
-// ウィンドウを包む球体。透明度 80% で、縁と経緯線だけ少し濃くして丸さを見せる
+// Sphere around a window. 80% transparent; only the rim and grid lines are denser, to show the roundness
 Shader "Holoterm/Sphere"
 {
     Properties
@@ -32,7 +32,7 @@ Shader "Holoterm/Sphere"
             fixed4 frag(v2f i) : SV_Target
             {
                 float rim = pow(1 - abs(dot(normalize(i.normal), normalize(i.view))), 3);
-                // 経線 24 本と緯線 12 本
+                // 24 meridians and 12 parallels
                 float2 p = i.uv * float2(24, 12);
                 float2 d = abs(frac(p - 0.5) - 0.5) / max(fwidth(p), 1e-5);
                 float grid = saturate(1.5 - min(d.x, d.y));

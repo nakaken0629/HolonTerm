@@ -1,0 +1,41 @@
+# Connections and windows
+
+## Which commands open a window
+
+The functions apply to `ssh` and `telnet` typed in an interactive shell: zsh or bash locally. A function of the same name that you have defined yourself is not replaced. `git`, `scp` and `rsync` are not affected.
+
+| Command | Result |
+|---|---|
+| `ssh host` | New window |
+| `ssh -t host command` | New window |
+| `ssh host command` | Runs in the current window |
+| `ssh` with `-N`, `-f`, `-G`, `-V`, `-Q`, `-O`, `-W`, `-T`, `-n` or `-s` | Runs in the current window |
+| `ssh` with input or output piped or redirected | Runs in the current window |
+| `ssh host &` | New window; the calling shell does not wait |
+| `ssh host command &` | Runs in the current window, in the background |
+| `telnet host` | New window |
+
+`telnet` is not included in macOS and has to be installed separately. telnet support has not been tested.
+
+## While connected
+
+A window that is waiting for a connection opened from it is read only: you can scroll, select and copy, but not type, paste or close it.
+
+## When a connection ends
+
+The window closes and the exit status is returned to the calling shell. The window stays open, with the sphere turned red and the message `press Enter to close`, when:
+
+- `ssh` exits with status 255, or
+- `telnet` exits with a non-zero status within 5 seconds.
+
+## Connecting from a remote host
+
+`ssh` run on a connected server also opens a new window.
+
+- The connection goes through the intermediate server and uses that server's keys and name resolution.
+- With password authentication, the passwords for the intermediate servers have to be entered again.
+- Port forwarding options are not repeated on intermediate hops.
+
+## Requirements on the remote host
+
+The wrapper functions are loaded in `sh`, `ash`, `dash`, `bash` and `zsh`. Other shells are opened unchanged. `base64` is needed; background connections also need `od` and `fold`. Temporary files are removed as soon as they have been read.

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Holoterm.Core
 {
-    /// <summary>ssh の引数の読み取り。</summary>
+    /// <summary>Reads ssh arguments.</summary>
     public sealed class SshCommandLine
     {
         const string WithValue = "BbcDEeFIiJLlmOoPpQRSWw";
@@ -11,7 +11,7 @@ namespace Holoterm.Core
 
         public string Destination;
         public bool HasCommand, ForceTty, NoShell;
-        /// <summary>ポート転送の指定を除いた引数。同じ接続先へつなぎ直すときに使う。</summary>
+        /// <summary>The arguments without port forwarding, for connecting to the same destination again.</summary>
         public readonly List<string> WithoutForwarding = new List<string>();
 
         public static SshCommandLine Parse(IReadOnlyList<string> args)
@@ -43,7 +43,7 @@ namespace Holoterm.Core
                         c.WithoutForwarding.Add(a);
                         if (separate) c.WithoutForwarding.Add(args[i + 1]);
                     }
-                    if (separate) i++; // 値は次の引数
+                    if (separate) i++; // the value is the next argument
                 }
                 else
                 {

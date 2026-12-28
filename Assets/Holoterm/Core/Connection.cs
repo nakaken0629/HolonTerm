@@ -7,15 +7,15 @@ using System.Text;
 namespace Holoterm.Core
 {
     /// <summary>
-    /// 子ウィンドウが開く接続。多段の場合は手元から順の経路 (Hops) を持つ。
-    /// 手元で実行するのは常に最初の 1 段だけで、2 段目以降は引用してそのサーバー上で実行する。
-    /// そのため、接続先から届いた内容が手元のコマンドの引数になることはない。
+    /// The connection a child window opens. For nested connections it holds the route (Hops), starting from this machine.
+    /// Only the first hop ever runs locally; later hops are quoted and run on that server.
+    /// So nothing received from a remote host can become an argument of a local command.
     /// </summary>
     public sealed class Connection
     {
         readonly List<OpenRequest> hops;
 
-        /// <summary>接続先のラッパーが使う合言葉。ラッパーを仕込めない接続では null。</summary>
+        /// <summary>Secret used by the wrapper on the remote host. Null when the wrapper cannot be installed.</summary>
         public string Token { get; }
         public OpenRequest Last => hops[hops.Count - 1];
 
@@ -27,7 +27,7 @@ namespace Holoterm.Core
 
         public static Connection FromLocal(OpenRequest request) => new Connection(new List<OpenRequest> { request });
 
-        /// <summary>この接続先で実行された ssh / telnet から、次の段の接続を作る。</summary>
+        /// <summary>Builds the next hop from an ssh / telnet run on this connection's host.</summary>
         public Connection Next(OpenRequest request) => new Connection(new List<OpenRequest>(hops) { request });
 
         static bool CanInstall(OpenRequest hop) =>
@@ -38,10 +38,10 @@ namespace Holoterm.Core
         static string Destination(OpenRequest hop) =>
             (hop.Name == "ssh" ? SshCommandLine.Parse(hop.Args).Destination : string.Join(" ", hop.Args)) ?? "?";
 
-        /// <summary>手元で実行するコマンドの引数 (argv[0] を除く)。</summary>
+        /// <summary>Arguments of the command run locally (without argv[0]).</summary>
         public List<string> Arguments()
         {
-            // 内側の段から組み立てる。remote は「そのサーバーで実行させるコマンド」
+            // Build from the innermost hop. remote is "the command for that server to run"
             string remote = Token == null ? null : RemoteCommand(ShellIntegration.Bootstrap(Token));
             for (int i = hops.Count - 1; i > 0; i--)
             {
@@ -58,7 +58,7 @@ namespace Holoterm.Core
             var hop = hops[index];
             if (remote == null) return new List<string>(hop.Args);
 
-            // 途中の段は 2 本目の接続になるので、ポート転送は重ねて張らない
+            // An intermediate hop is a second connection, so do not set up port forwarding twice
             var args = index < hops.Count - 1
                 ? SshCommandLine.Parse(hop.Args).WithoutForwarding
                 : new List<string>(hop.Args);
@@ -68,8 +68,8 @@ namespace Holoterm.Core
         }
 
         /// <summary>
-        /// どのログインシェルでも同じに解釈されるよう、スクリプトを base64 にした 1 行にする。
-        /// 復号できない環境では、ふつうのログインシェルを開く。
+        /// Turns the script into one base64 line so that any login shell reads it the same way.
+        /// Where it cannot be decoded, a plain login shell is opened.
         /// </summary>
         static string RemoteCommand(string script)
         {

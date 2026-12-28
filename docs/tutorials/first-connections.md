@@ -1,0 +1,60 @@
+# Your first connections with holoterm
+
+In this tutorial you build holoterm, connect to two practice servers on your own machine, and move between the windows.
+
+You need macOS, Unity 6000.4.2f1 and Docker (running). Start in a normal terminal, in the holoterm repository.
+
+## 1. Start the practice servers
+
+```sh
+docker/ssh-lab/up.sh
+```
+
+The last line shows an `ssh -F ... container-1` command. The servers are ready.
+
+## 2. Build and start holoterm
+
+Open the project in Unity and choose **holoterm > Build macOS**. When the build finishes:
+
+```sh
+open Build/holoterm.app
+```
+
+A terminal window appears, floating in cyberspace.
+
+## 3. Connect to a server
+
+In the holoterm window, go to the repository and connect:
+
+```sh
+cd /path/to/holoterm
+ssh -F docker/ssh-lab/ssh_config container-1
+```
+
+A sphere appears in the distance with a cable running to it. The camera flies there, and the prompt `container-1:~$` is waiting inside.
+
+## 4. Go one server further
+
+From `container-1`, connect to the second server:
+
+```sh
+ssh container-2
+```
+
+The same thing happens again, one level deeper.
+
+## 5. Look back without disconnecting
+
+Press `Cmd+Option+Down`. You are back at `container-1`, and its title says it is read only. Press `Cmd+Option+Up` to return to `container-2`.
+
+## 6. Disconnect
+
+Type `exit` in `container-2`, then `exit` in `container-1`. Each window closes and the camera returns to the one before.
+
+## 7. Clean up
+
+```sh
+docker compose -f docker/ssh-lab/compose.yaml down
+```
+
+You have connected through two servers and moved between their windows. Next, try [keeping several connections open](../how-to/keep-several-connections-open.md).

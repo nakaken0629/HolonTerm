@@ -1,38 +1,25 @@
 # holoterm
 
-電脳空間にウィンドウが浮かぶ、サイバーパンク風ターミナルアプリ（Unity 製・開発中）。
+A cyberpunk terminal for macOS in which terminal windows float in cyberspace. Built with Unity and still in development.
 
-## 現状
-macOS でローカルシェルを 1 ウィンドウで開ける。ウィンドウは電脳空間に浮かび、開閉の演出がある。接続先は奥に球体が現れてケーブルがつながり、カメラがその手前で止まって中にウィンドウが開くのを見てから、球体に入る。抜けるとウィンドウが閉じ、球体とケーブルが消えながら元の位置へ戻る。ウィンドウは半透明の球体に包まれ、前後の球体は太いケーブルでつながる。ケーブルの中をデータが流れ続け、移動中に外から見える。
+Running `ssh` or `telnet` in a holoterm shell opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.
 
-ローカルシェル (zsh / bash) で `ssh` や `telnet` を実行すると新しいウィンドウが開き、接続を抜けると閉じて元のウィンドウに戻る。
+## Documentation
 
-- 日本語入力に対応 (変換中の文字はカーソル位置に表示)
-- スクロール: マウスホイール / トラックパッド、`Shift+PageUp/Down` (MacBook は `fn+Shift+↑/↓`)、`Cmd+↑/↓` (5000 行まで保持。`less` や `vim` では矢印キーとして送る)
-- 文字の選択とコピー: ドラッグで選択して `Cmd+C`。ダブルクリックで単語、トリプルクリックで行、`Shift+クリック` で範囲を伸ばす。上下にはみ出してドラッグするとスクロールする。折り返された行は 1 行としてコピーする
-- アプリのウィンドウの大きさに合わせて桁数と行数が変わる。文字の大きさは `Cmd +` / `Cmd -` / `Cmd 0`
-- 接続に失敗した場合は、エラーを表示したまま残る (Enter で閉じる)
-- `ssh host &` のようにバックグラウンドで実行すると、接続先が開いたまま接続元のシェルを使い続けられる。続けて接続すると、球体は重ならない位置にずれて増える
-- `Cmd+Option+↑` / `Cmd+Option+↓` で、接続を切らずに奥 (接続先) と手前 (接続元) のウィンドウを行き来する。`Cmd+Option+←` / `→` は同じ接続元の別の接続先へ移る。接続先が開いているウィンドウは閲覧のみ (スクロール、選択、コピー)
-- `Cmd+W` で接続先のウィンドウを強制的に閉じる
-- `ssh host command` のようなシェルを開かない呼び出しは、元のウィンドウで実行する
-- 接続先でさらに `ssh` した場合も新しいウィンドウが開く。接続は途中のサーバーを経由し、鍵や名前解決は途中のサーバーのものを使う (パスワード認証の場合は、経由するサーバーの分も入力し直す)
-- そのために接続時、接続先の sh / bash / zsh にラッパー関数を読み込ませる (一時ファイルは読み込み後に削除)。シェルが使えない機器などには `command ssh ...` で接続すると、何も仕込まず同じウィンドウで開く
-- `telnet` は macOS に標準で入っていないため、別途インストールが必要設計と今後の予定は [docs/design.md](docs/design.md) を参照。
+**Tutorial** (learn by doing)
+- [Your first connections with holoterm](docs/tutorials/first-connections.md)
 
-## 必要なもの
-- macOS
-- Unity 6000.4.2f1
-- Xcode Command Line Tools（ネイティブプラグインを作り直す場合）
+**How-to guides** (get a task done)
+- [Build holoterm](docs/how-to/build.md)
+- [Run the tests](docs/how-to/run-the-tests.md)
+- [Keep several connections open](docs/how-to/keep-several-connections-open.md)
+- [Connect without opening a new window](docs/how-to/connect-without-a-new-window.md)
+- [Use the ssh test servers](docs/how-to/use-the-ssh-test-servers.md)
 
-## ビルドと実行
-Unity でプロジェクトを開き、メニューの `holoterm > macOS ビルド` を実行すると `Build/holoterm.app` ができる。
+**Reference** (look things up)
+- [Keys and mouse](docs/reference/keys.md)
+- [Connections and windows](docs/reference/connections.md)
 
-```sh
-native/build.sh   # PTY プラグインを作り直す
-tests/run.sh      # エミュレータと PTY のテスト
-```
-
-## ssh 接続のテスト
-
-テスト用のサーバーを 5 個起動できる。[docker/ssh-lab/README.md](docker/ssh-lab/README.md) を参照。
+**Explanation** (understand the design)
+- [Architecture](docs/explanation/architecture.md)
+- [How new windows are opened](docs/explanation/how-new-windows-open.md)

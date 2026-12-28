@@ -10,7 +10,7 @@ namespace Holoterm.EditorTools
     {
         const string ScenePath = "Assets/Holoterm/Main.unity";
 
-        [MenuItem("holoterm/macOS ビルド")]
+        [MenuItem("holoterm/Build macOS")]
         public static void Mac() => Run(BuildOptions.None);
 
         public static void MacDevelopment() => Run(BuildOptions.Development);

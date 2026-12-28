@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Holoterm.Core
 {
-    /// <summary>文字の位置。Line は履歴を含めた通し番号で、画面がスクロールしても変わらない。</summary>
+    /// <summary>A character position. Line numbers include history, so they stay put when the screen scrolls.</summary>
     public struct TextPosition
     {
         public long Line;
@@ -16,7 +16,7 @@ namespace Holoterm.Core
 
     public sealed class Selection
     {
-        // 単語の区切り。パスや URL は 1 語になるように / . : などは含めない
+        // Word delimiters. / . : and the like are left out so that paths and URLs are one word
         const string Delimiters = " \"'`()[]{}<>|;,「」『』（）【】、。";
 
         readonly Terminal terminal;
@@ -24,9 +24,9 @@ namespace Holoterm.Core
         readonly TextPosition anchor;
         TextPosition head;
 
-        /// <summary>何かが選ばれている。文字単位では、押した位置から動くまで false。</summary>
+        /// <summary>Something is selected. For character selection, false until the pointer leaves where it was pressed.</summary>
         public bool Active { get; private set; }
-        /// <summary>先頭と末尾 (末尾の文字を含む)。</summary>
+        /// <summary>First and last position (the last character is included).</summary>
         public TextPosition Start { get; private set; }
         public TextPosition End { get; private set; }
 
@@ -39,7 +39,7 @@ namespace Holoterm.Core
             Update();
         }
 
-        /// <summary>範囲が変わったら true。</summary>
+        /// <summary>True if the range changed.</summary>
         public bool Extend(TextPosition to)
         {
             if (to.CompareTo(head) == 0) return false;
@@ -62,7 +62,7 @@ namespace Holoterm.Core
             var from = forward ? anchor : head;
             var to = forward ? head : anchor;
 
-            // 全角文字は左右の半分をまとめて選ぶ
+            // Select both halves of a wide character together
             if (IsContinuation(from)) from.Col--;
             if (IsContinuation(new TextPosition(to.Line, to.Col + 1))) to.Col++;
 
@@ -97,7 +97,7 @@ namespace Holoterm.Core
             return c > 0xffff || Delimiters.IndexOf((char)c) < 0;
         }
 
-        /// <summary>折り返して次の行へ続く場合は、その行の最後の列。続かなければ -1。</summary>
+        /// <summary>If the line wraps onto the next one, its last column. Otherwise -1.</summary>
         int WrapColumn(Cell[] line)
         {
             for (int x = Math.Min(line.Length, terminal.Cols) - 1; x >= 0; x--)
@@ -120,7 +120,7 @@ namespace Holoterm.Core
             return p.Col < terminal.Cols - 1 ? new TextPosition(p.Line, p.Col + 1) : (TextPosition?)null;
         }
 
-        /// <summary>コピーする文字列。折り返された行はつなげ、行末の空白は除く。</summary>
+        /// <summary>The text to copy. Wrapped lines are joined and trailing spaces are removed.</summary>
         public string Text()
         {
             if (!Active) return "";

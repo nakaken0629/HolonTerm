@@ -1,6 +1,6 @@
-# ssh 接続のテストだけを目的にした最小のサーバー
+# A minimal server whose only purpose is testing ssh connections
 FROM alpine:3.22
-# パスワードは使わず鍵だけで認証する ("*" はアカウントをロックせずパスワードだけ無効にする)
+# Key authentication only, no passwords ("*" disables the password without locking the account)
 RUN mkdir -p /etc/ssh/sshd_config.d \
  && apk add --no-cache openssh-server openssh-client \
  && adduser -D -s /bin/sh holo \

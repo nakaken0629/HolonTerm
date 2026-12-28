@@ -1,4 +1,4 @@
-// 手前へ流れる格子。線はピクセル幅で描くのでちらつかない
+// A grid flowing toward the viewer. Lines are drawn in pixel widths, so they do not flicker
 Shader "Holoterm/Grid"
 {
     Properties
@@ -35,9 +35,9 @@ Shader "Holoterm/Grid"
                 float2 p = float2(i.world.x, i.world.z + _Time.y * _Speed) / _Cell;
                 float2 w = max(fwidth(p), 1e-5);
                 float2 d = abs(frac(p - 0.5) - 0.5) / w;
-                // 薄れ方は、カメラと一緒に動く格子の中心からの距離で決める
+                // Fade by distance from the grid's center, which moves with the camera
                 float fade = saturate(1 - length(i.world.xz - unity_ObjectToWorld._m03_m23) / _Fade);
-                // 線が密になる遠方は消してモアレを防ぐ
+                // Remove the far lines where they get dense, to avoid moire
                 float2 a = saturate(1.5 - d) * saturate(1 - w * 3);
                 return fixed4(_Color.rgb, _Color.a * max(a.x, a.y) * fade * fade);
             }

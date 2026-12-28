@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Holoterm
 {
-    /// <summary>空間に浮かぶターミナル 1 枚。メッシュの単位はピクセルで、原点は中央。</summary>
+    /// <summary>One terminal floating in space. Mesh units are pixels, with the origin at the center.</summary>
     public sealed class TerminalWindow : MonoBehaviour
     {
         const int FontSize = 28;
@@ -19,22 +19,22 @@ namespace Holoterm
         MeshLayer back, text, hologram;
         Material flat, glow;
         string title;
-        float openness;        // 0: 閉じている / 1: 開ききった
-        float spacing, cameraLevel; // 奥行き方向の間隔と、カメラがいる段
+        float openness;        // 0: closed / 1: fully open
+        float spacing, cameraLevel; // depth between levels, and the level the camera is at
         HoloSphere sphere;
         bool focused, waiting;
         float startedAt;
         bool ended, closing;
         int exitCode;
-        int scrollOffset;      // 何行さかのぼって表示しているか
+        int scrollOffset;      // how many lines back the view is scrolled
         float scrollRemainder;
         long historySeen;
         string preedit = "";
         Selection selection;
-        string selectedText = "";  // 選択した内容。書き換わったら選択を解除する
+        string selectedText = "";  // what was selected. The selection is cleared if it is overwritten
         bool dragging;
         Camera view;
-        Vector2 pointer;           // ドラッグ中のマウスの位置 (GUI 座標)
+        Vector2 pointer;           // mouse position while dragging (GUI coordinates)
         float clickedAt = -1;
         Vector2Int clickedCell;
         int clicks;
@@ -46,19 +46,19 @@ namespace Holoterm
         public bool Closing => closing;
         public bool Gone => closing && openness <= 0 && SphereAmount <= 0 && CableAmount <= 0;
 
-        // 移動の演出 (HolotermApp) が決める値
-        /// <summary>false の間は球体の中にウィンドウを出さない。</summary>
+        // Values set by the movement effects (HolotermApp)
+        /// <summary>While false, the window does not appear inside its sphere.</summary>
         public bool Revealed { get; set; }
         public float SphereAmount { get; set; }
         public float CableAmount { get; set; }
-        /// <summary>1 の間は、カメラが球体の中にいてもケーブルを見せる。</summary>
+        /// <summary>While 1, the cable is shown even with the camera inside a sphere.</summary>
         public float CableReveal { get; set; }
-        /// <summary>奥を見せるために薄くする割合。</summary>
+        /// <summary>How much to fade, to show what is behind.</summary>
         public float Ghosted { get; set; }
 
         /// <summary>
-        /// 接続先のウィンドウが開いている間は閲覧だけにする。シェルは接続先が閉じるのを待っていて、
-        /// 打った文字は捨てられ、Ctrl+C は待ち合わせを壊すため。
+        /// View only while a connection opened from here is running. The shell is waiting for it to close,
+        /// typed characters would be discarded, and Ctrl+C would break the waiting.
         /// </summary>
         public bool Waiting
         {
@@ -66,9 +66,9 @@ namespace Holoterm
             set { if (waiting != value) { waiting = value; dirty = true; } }
         }
 
-        const string WaitingLabel = "  [閲覧のみ: Cmd+Option+↑ で接続先へ]";
+        const string WaitingLabel = "  [read only: Cmd+Option+↑ for the connection]";
 
-        /// <summary>演出を省いて、開ききった状態にする。</summary>
+        /// <summary>Skips the effects and makes it fully open.</summary>
         public void Settle()
         {
             Revealed = true;
@@ -76,32 +76,32 @@ namespace Holoterm
             CableReveal = Ghosted = 0;
         }
 
-        /// <summary>閉じるときに、球体とケーブルを演出なしで消す。</summary>
+        /// <summary>Removes the sphere and cable without effects, for closing.</summary>
         public void Remove() => SphereAmount = CableAmount = 0;
         public int ExitCode => exitCode;
         public float Openness => openness;
-        /// <summary>接続が切れた後、エラーを表示して残っている。</summary>
+        /// <summary>The connection was lost and the window remains to show the error.</summary>
         public bool Disconnected => ended && !closing;
-        /// <summary>ウィンドウを包む球体の中心と半径。</summary>
+        /// <summary>Center and radius of the sphere around the window.</summary>
         public Vector3 Center => CenterAt(spacing, Radius);
         public Vector3 CenterAt(float spacing, float radius) =>
             new Vector3(Offset.x * radius, Offset.y * radius, Level * spacing);
         public float Radius { get; private set; }
 
-        /// <summary>ラッパーからの接続通知。合言葉を知るシェルからのものだけが届く。</summary>
+        /// <summary>Connection notice from the wrapper. Only those from a shell that knows the secret arrive.</summary>
         public event System.Action<TerminalWindow, OpenRequest> OpenRequested;
 
-        /// <summary>このウィンドウを開かせた接続。ローカルシェルなら null。</summary>
+        /// <summary>The connection that opened this window. Null for the local shell.</summary>
         public Connection Connection { get; private set; }
-        /// <summary>開かせた側のラッパーが待っている要求の番号。</summary>
+        /// <summary>Number of the request the calling wrapper is waiting on.</summary>
         public string RequestId { get; private set; }
         public TerminalWindow Parent { get; private set; }
-        /// <summary>接続元が待たずに開いた (ssh ... &amp;)。閉じても返事を送らない。</summary>
+        /// <summary>Opened without the origin waiting (ssh ... &amp;). No reply is sent on close.</summary>
         public bool Background { get; set; }
-        /// <summary>移動で手前に戻る先。接続元が閉じたら、その手前に付け替える。</summary>
+        /// <summary>Where moving back goes. Reassigned one step back when the origin closes.</summary>
         public TerminalWindow Ancestor { get; set; }
         public TerminalWindow LastChild { get; set; }
-        /// <summary>左右と上下のずれ (球体の半径の何倍か)。</summary>
+        /// <summary>Horizontal and vertical shift (times the sphere radius).</summary>
         public Vector2 Offset { get; set; }
 
         static void Measure()
@@ -117,7 +117,7 @@ namespace Holoterm
         static Vector2 FrameSize(int cols, int rows) =>
             new Vector2(cols * cellWidth + Padding * 2, rows * cellHeight + Padding * 2 + TitleHeight);
 
-        /// <summary>指定の大きさ (メッシュの単位) に収まる桁数と行数。</summary>
+        /// <summary>Columns and rows that fit in the given size (mesh units).</summary>
         public static Vector2Int GridFor(Vector2 area)
         {
             Measure();
@@ -131,7 +131,7 @@ namespace Holoterm
             if (cols == terminal.Cols && rows == terminal.Rows) return;
             ClearSelection();
             terminal.Resize(cols, rows);
-            pty.Resize(cols, rows); // シェルには SIGWINCH が届く
+            pty.Resize(cols, rows); // the shell receives SIGWINCH
             PixelSize = FrameSize(cols, rows);
             historySeen = terminal.HistoryPushed;
             scrollOffset = 0;
@@ -139,7 +139,7 @@ namespace Holoterm
             dirty = true;
         }
 
-        /// <summary>正で過去へ、負で現在へ。全画面アプリでは矢印キーとして送る。</summary>
+        /// <summary>Positive goes back, negative forward. Sent as arrow keys to full-screen applications.</summary>
         public void Scroll(float lines)
         {
             scrollRemainder += lines;
@@ -162,7 +162,7 @@ namespace Holoterm
             dirty = true;
         }
 
-        /// <summary>日本語入力の変換中の文字列。カーソル位置に重ねて表示する。</summary>
+        /// <summary>Text being composed by the input method, drawn over the cursor position.</summary>
         public void SetPreedit(string value)
         {
             if (value == preedit) return;
@@ -171,7 +171,7 @@ namespace Holoterm
             dirty = true;
         }
 
-        /// <summary>カーソルの左下の位置 (ワールド座標)。変換候補の表示位置に使う。</summary>
+        /// <summary>Bottom left of the cursor (world coordinates), for placing the candidate list.</summary>
         public Vector3 CursorWorldPosition => transform.TransformPoint(new Vector3(
             -PixelSize.x / 2 + Padding + terminal.CursorX * cellWidth,
             PixelSize.y / 2 - TitleHeight - Padding - (terminal.CursorY + 1) * cellHeight));
@@ -230,7 +230,7 @@ namespace Holoterm
 
         void Write(string s) => pty.Write(Encoding.UTF8.GetBytes(s));
 
-        /// <summary>利用者からの入力。切断後の表示中は Enter で閉じる。</summary>
+        /// <summary>Input from the user. After disconnection, Enter closes the window.</summary>
         public void Send(string s)
         {
             if (!ended) Write(s);
@@ -241,14 +241,14 @@ namespace Holoterm
         {
             if (closing) return;
             closing = true;
-            // 途中で閉じた場合は SIGHUP で切る
+            // Closing while still running cuts it with SIGHUP
             if (!ended) { pty.Dispose(); exitCode = 129; ended = true; }
         }
 
-        /// <summary>何段目に開いたか (0 が最初のウィンドウ)。段が大きいほど奥に置く。</summary>
+        /// <summary>The depth it was opened at (0 is the first window). Larger is farther away.</summary>
         public int Level { get; set; }
 
-        /// <summary>段の間隔と、カメラがいまいる段。</summary>
+        /// <summary>Depth between levels, and the level the camera is at now.</summary>
         public void Place(float spacing, float radius, float cameraLevel, bool focused)
         {
             Radius = radius;
@@ -287,7 +287,7 @@ namespace Holoterm
 
         void ReadOutput()
         {
-            // 大量出力で描画が止まらないよう、1 フレームの読み込み量を制限する
+            // Limit reads per frame so that heavy output does not stall drawing
             for (int i = 0; i < 64 && !closing; i++)
             {
                 int n = pty.Read(buffer);
@@ -300,18 +300,18 @@ namespace Holoterm
         void OnProcessEnd()
         {
             var code = pty.TryGetExitCode();
-            if (code == null) return; // 次のフレームで回収する
+            if (code == null) return; // collect it in the next frame
             exitCode = code.Value;
             ended = true;
             pty.Dispose();
 
-            // 接続に失敗した場合は、エラーを読めるように開いたままにする。
-            // telnet は正常な切断でも 0 以外を返すので、すぐ終わった場合だけ
+            // If the connection failed, stay open so the error can be read.
+            // telnet returns non-zero even on a normal disconnect, so only when it ended quickly
             bool failed = Connection != null && (Connection.Last.Name == "ssh"
                 ? exitCode == 255
                 : exitCode != 0 && Time.time - startedAt < 5);
             if (!failed) { closing = true; return; }
-            var message = Encoding.UTF8.GetBytes($"\r\n\x1b[0;1;33m[接続終了 ({exitCode}) - Enter で閉じる]\x1b[0m");
+            var message = Encoding.UTF8.GetBytes($"\r\n\x1b[0;1;33m[connection closed ({exitCode}) - press Enter to close]\x1b[0m");
             terminal.Feed(message, message.Length);
         }
 
@@ -319,20 +319,20 @@ namespace Holoterm
         {
             openness = Mathf.MoveTowards(openness, closing || !Revealed ? 0 : 1, Time.deltaTime / (closing ? (Level == 0 ? 0.35f : 0.5f) : Level == 0 ? 0.7f : 0.5f));
 
-            // 横線が伸びてから縦に開く。閉じるときは逆順
+            // A horizontal line stretches, then opens vertically. The reverse when closing
             float wide = Mathf.SmoothStep(0, 1, openness / 0.45f);
             float tall = Mathf.SmoothStep(0, 1, (openness - 0.45f) / 0.55f);
             transform.localScale = new Vector3(wide, Mathf.Lerp(0.006f, 1, tall), 1);
 
-            // 漂う動き。文字が読みにくくならないよう小さく抑える
+            // Floating motion, kept small so the text stays readable
             float time = Time.time + Level * 1.7f;
             transform.localPosition = Center + new Vector3(0, Mathf.Sin(time * 0.9f) * 7);
             transform.localRotation = Quaternion.Euler(Mathf.Sin(time * 0.53f) * 1.1f, Mathf.Sin(time * 0.37f) * 2.2f, 0);
 
-            // 通り抜けるウィンドウは薄くして、先にあるウィンドウを見せる
+            // Fade a window being passed through, to show the one beyond
             float alpha = 1 - Mathf.SmoothStep(0, 1, (cameraLevel - Level - 0.01f) / 0.11f);
             flat.color = glow.color = font.material.color = new Color(1, 1, 1, alpha * (1 - Ghosted));
-            // 手前のウィンドウほど後に描く
+            // Nearer windows are drawn later
             int order = 1000 - Level * 10;
             back.Renderer.sortingOrder = order;
             text.Renderer.sortingOrder = order + 1;
@@ -424,7 +424,7 @@ namespace Holoterm
 
         void DrawPreedit(float originX, float originY)
         {
-            // 右端を超える場合は左へ寄せ、画面幅より長ければ末尾を表示する
+            // Shift left if it would pass the right edge; show the tail if longer than the screen width
             int start = 0, total = 0;
             foreach (var c in preedit) total += CharWidth.Of(c);
             while (total > terminal.Cols) total -= CharWidth.Of(preedit[start++]);
@@ -458,7 +458,7 @@ namespace Holoterm
             back.Rect(left, top - TitleHeight, right, top - TitleHeight + 1, line);
         }
 
-        /// <summary>本体の前後に置く飾り。奥行きの差で、傾いたときに立体に見える。</summary>
+        /// <summary>Decorations in front of and behind the body. The depth difference looks three-dimensional when tilted.</summary>
         void DrawHologram()
         {
             var layer = hologram;
@@ -488,7 +488,7 @@ namespace Holoterm
 
         void Glyph(int code, float x, float baseline, Color32 color)
         {
-            // 動的フォントは BMP 外の文字を扱えない
+            // Dynamic fonts cannot handle characters outside the BMP
             char c = code <= 0xffff ? (char)code : '?';
             if (!font.GetCharacterInfo(c, out var g, FontSize)) return;
             text.Quad(
@@ -500,7 +500,7 @@ namespace Holoterm
         public bool Dragging => dragging;
         public string SelectedText => selection?.Text() ?? "";
 
-        /// <summary>ドラッグで選択。2 回押しで単語、3 回押しで行。Shift で範囲を伸ばす。</summary>
+        /// <summary>Select by dragging. Double click selects a word, triple click a line. Shift extends.</summary>
         public void HandleMouse(Event e, Camera camera)
         {
             if (closing || openness <= 0 || e.button != 0) return;
@@ -542,10 +542,10 @@ namespace Holoterm
 
         void UpdateDrag()
         {
-            // アプリの外でボタンを離すと MouseUp が届かないことがある
+            // MouseUp may not arrive if the button is released outside the application
             if (!Input.GetMouseButton(0)) { EndDrag(); return; }
 
-            // 上下にはみ出したら、選びながらスクロールする
+            // Dragging past the top or bottom scrolls while selecting
             if (!terminal.AlternateScreen && PickCell(out var cell, out _))
             {
                 if (cell.y < 0) Scroll(20 * Time.deltaTime);
@@ -563,7 +563,7 @@ namespace Holoterm
             terminal.LineId(Mathf.Clamp(cell.y, 0, terminal.Rows - 1), scrollOffset),
             Mathf.Clamp(cell.x, 0, terminal.Cols - 1));
 
-        /// <summary>マウスの指す桁と行。傾いた面との交点から求める。画面外なら範囲外の値になる。</summary>
+        /// <summary>Column and row under the mouse, from the intersection with the tilted plane. Out of range when off screen.</summary>
         bool PickCell(out Vector2Int cell, out Vector2 local)
         {
             cell = default;
@@ -577,7 +577,7 @@ namespace Holoterm
             return true;
         }
 
-        /// <summary>セルの中心の画面上の位置 (GUI 座標)。動作確認用。</summary>
+        /// <summary>Screen position (GUI coordinates) of a cell's center. For checking behavior.</summary>
         public Vector2 CellScreenPosition(int col, int row, Camera camera)
         {
             var p = camera.WorldToScreenPoint(transform.TransformPoint(new Vector3(
@@ -594,7 +594,7 @@ namespace Holoterm
             dirty = true;
         }
 
-        /// <param name="composing">日本語入力の変換中。確定や候補選択のキーをシェルに送らない。</param>
+        /// <param name="composing">The input method is composing. Keys that confirm or pick candidates are not sent to the shell.</param>
         public void HandleKey(Event e, bool composing)
         {
             if (closing) return;
@@ -623,7 +623,7 @@ namespace Holoterm
             if (seq != null) Type(seq);
             else if (composing)
             {
-                // 確定した文字だけを受け取る。keyCode 側の操作は入力メソッドのもの
+                // Take only the committed characters. The keyCode side belongs to the input method
                 char c = e.character;
                 if (c > ' ' && c != 127 && (c < 0xf700 || c > 0xf8ff)) Type(c.ToString());
             }
@@ -638,12 +638,12 @@ namespace Holoterm
             else
             {
                 char c = e.character;
-                // 制御文字と macOS のファンクションキー領域は keyCode 側で処理済み
+                // Control characters and the macOS function key range were handled on the keyCode side
                 if (c >= ' ' && c != 127 && (c < 0xf700 || c > 0xf8ff)) Type(c.ToString());
             }
         }
 
-        // キー入力したら現在の行に戻る
+        // Typing returns to the current line
         void Type(string s)
         {
             ClearSelection();
@@ -673,7 +673,7 @@ namespace Holoterm
             }
         }
 
-        // 何も選んでいないときは、クリップボードを書き換えない
+        // Do not overwrite the clipboard when nothing is selected
         void Copy()
         {
             var s = SelectedText;
@@ -684,7 +684,7 @@ namespace Holoterm
         {
             if (waiting || string.IsNullOrEmpty(s)) return;
             s = s.Replace("\r\n", "\r").Replace('\n', '\r');
-            // 貼り付け内容で bracketed paste を抜けられないよう ESC を除く
+            // Remove ESC so pasted text cannot break out of bracketed paste
             if (terminal.BracketedPaste) s = "\x1b[200~" + s.Replace("\x1b", "") + "\x1b[201~";
             Type(s);
         }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Holoterm
 {
-    /// <summary>背景の電脳空間。床と天井の格子、地平線の光、立ち昇るデータ片。</summary>
+    /// <summary>The cyberspace background: floor and ceiling grids, horizon glow and rising data fragments.</summary>
     sealed class Cyberspace : MonoBehaviour
     {
         const int Particles = 320;
@@ -17,7 +17,7 @@ namespace Holoterm
 
         readonly Particle[] particles = new Particle[Particles];
         MeshLayer data;
-        float travel, speed; // カメラが奥へ進んだ距離と速さ
+        float travel, speed; // how far and how fast the camera has moved into the depth
 
         void Awake()
         {
@@ -39,7 +39,7 @@ namespace Holoterm
                 bool magenta = random.NextDouble() < 0.25;
                 particles[i] = new Particle
                 {
-                    // 奥行きは繰り返す
+                    // Depth repeats
                     Position = new Vector3(Range(-3800, 3800), Range(Floor, Ceiling), Range(-1500, 4500)),
                     Speed = Range(30, 190),
                     Width = Range(3, 9),
@@ -70,7 +70,7 @@ namespace Holoterm
         static void Band(MeshLayer layer, float y0, float y1, Color32 bottom, Color32 top) =>
             layer.Gradient(-12000, y0, 12000, y1, Far, bottom, top);
 
-        /// <summary>カメラの位置に合わせて背景を進める。格子とデータ片は空間に固定して見せる。</summary>
+        /// <summary>Advances the background with the camera. The grid and fragments appear fixed in space.</summary>
         public void Travel(float z)
         {
             speed = Mathf.Abs(z - travel) / Mathf.Max(Time.deltaTime, 1e-4f);
@@ -91,7 +91,7 @@ namespace Holoterm
                 color.a = (byte)(color.a * (0.55f + 0.45f * Mathf.Sin(Time.time * 2 + p.Phase)));
                 var tail = color;
                 tail.a = 0;
-                // 通り過ぎた分は奥から出し直す。手前側は移動中だけ見せて、ふだんは文字の周りを静かに保つ
+                // Re-emit what has passed from the far end. The near side shows only while moving, keeping the text area calm
                 float z = Mathf.Repeat(p.Position.z - travel + 1500, 6000) - 1500;
                 if (z < 250)
                 {

@@ -6,8 +6,8 @@ using System.Text;
 namespace Holoterm.Core
 {
     /// <summary>
-    /// 1 つの端末に届く通知の読み取り。バックグラウンドの通知は、シェルの描き直しが途中に割り込まないように
-    /// "7777;合言葉;番号;+;断片" を重ねて "7777;合言葉;番号;bg" で締める形で届く。
+    /// Reads the notices that reach one terminal. So that the shell's redraw cannot land in the middle of them,
+    /// background notices arrive as repeated "7777;token;id;+;chunk" closed by "7777;token;id;bg".
     /// </summary>
     public sealed class OpenRequestReader
     {
@@ -17,7 +17,7 @@ namespace Holoterm.Core
 
         public OpenRequestReader(string token) => this.token = token;
 
-        /// <summary>通知がそろったら返す。それ以外は null。</summary>
+        /// <summary>Returns the request once the notice is complete, otherwise null.</summary>
         public OpenRequest Read(string osc)
         {
             var parts = osc.Split(';');
@@ -43,17 +43,17 @@ namespace Holoterm.Core
         }
     }
 
-    /// <summary>シェル内の ssh / telnet ラッパーから届く「接続したい」という通知。</summary>
+    /// <summary>A "please connect" notice from the ssh / telnet wrapper inside a shell.</summary>
     public sealed class OpenRequest
     {
         public string Id, Path, WorkingDirectory, AuthSock, SearchPath;
         public string[] Args;
-        /// <summary>バックグラウンドで実行された。呼び出し元は返事を待たずに先へ進んでいる。</summary>
+        /// <summary>Run in the background. The caller does not wait for a reply and has already moved on.</summary>
         public bool Background;
         public string Name => System.IO.Path.GetFileName(Path);
 
         /// <summary>
-        /// 合言葉が一致しない通知は null。サーバー側の出力で手元のコマンドを実行させないため。
+        /// Null when the secret does not match, so that output from a server cannot run a local command.
         /// </summary>
         public static OpenRequest Parse(string osc, string token)
         {
@@ -64,7 +64,7 @@ namespace Holoterm.Core
             string[] fields;
             try { fields = Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])).Split('\0'); }
             catch (FormatException) { return null; }
-            // 各項目が NUL で終わるので、末尾に空要素が 1 つできる
+            // Every field ends with NUL, which leaves one empty element at the end
             if (fields.Length < 5) return null;
 
             var args = new string[fields.Length - 5];
@@ -77,7 +77,7 @@ namespace Holoterm.Core
             return r.Name == "ssh" || r.Name == "telnet" ? r : null;
         }
 
-        /// <summary>対話シェルを開く呼び出しなら true。それ以外は元のウィンドウでそのまま実行する。</summary>
+        /// <summary>True if the call opens an interactive shell. Otherwise it just runs in the calling window.</summary>
         public bool OpensShell()
         {
             if (Name == "telnet") return Array.Exists(Args, a => a.Length > 0 && a[0] != '-');
@@ -85,7 +85,7 @@ namespace Holoterm.Core
             return !c.NoShell && c.Destination != null && (!c.HasCommand || c.ForceTty);
         }
 
-        /// <summary>待っているラッパーへの返事。"pass" は「そのまま実行せよ」。</summary>
+        /// <summary>Reply to the waiting wrapper. "pass" means "run it as it is".</summary>
         public static string Response(string id, string result) => "holoterm:" + id + ":" + result + "\r";
     }
 }

@@ -1,4 +1,4 @@
-// 発光、色収差、走査線、周辺減光
+// Bloom, chromatic aberration, scanlines and vignetting
 Shader "Hidden/Holoterm/PostFx"
 {
     Properties { _MainTex ("", 2D) = "black" {} }
@@ -26,7 +26,7 @@ Shader "Hidden/Holoterm/PostFx"
 
     fixed4 add(v2f_img i) : SV_Target
     {
-        // _MainTex: 広がった光 / _BloomTex: 一段大きい層
+        // _MainTex: spread light / _BloomTex: the next larger level
         return fixed4((tex2D(_MainTex, i.uv).rgb + tex2D(_BloomTex, i.uv).rgb) * 0.6, 1);
     }
 
@@ -34,7 +34,7 @@ Shader "Hidden/Holoterm/PostFx"
     {
         float2 fromCenter = i.uv - 0.5;
         float r2 = dot(fromCenter, fromCenter);
-        // 色収差は文字が読めるよう、四隅でだけ 1px 強ずれる量にする
+        // Keep text readable: the chromatic aberration is only just over 1px, in the corners
         float2 shift = fromCenter * r2 * 3 * _MainTex_TexelSize.xy;
         fixed3 c;
         c.r = tex2D(_MainTex, i.uv + shift).r;

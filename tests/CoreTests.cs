@@ -69,7 +69,7 @@ static class CoreTests
         Check("select alt screen", "alt", Select(t, 0, 0, 9, 0, SelectionUnit.Line));
     }
 
-    // 分けて届く通知
+    // Notices that arrive in pieces
     static void Chunks()
     {
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("/usr/bin/ssh\0/tmp\0\0/bin\0host\0"));
@@ -237,7 +237,7 @@ static class CoreTests
         Check("osc event", "7777;a", osc);
     }
 
-    // 実際のシェルにラッパーを入れ、偽の ssh で往復を確かめる
+    // Install the wrappers into real shells and check the round trip with a fake ssh
     static void Wrapper(string shell)
     {
         var home = Path.Combine(Path.GetTempPath(), "holoterm test " + Guid.NewGuid().ToString("N"));
@@ -393,7 +393,7 @@ static class CoreTests
         public void Dispose() => pty.Dispose();
     }
 
-    // 接続先で動かすスクリプトを、手元の各シェルで実行して確かめる
+    // Run the script for remote hosts in the local shells and check it
     static void Bootstrap(string shell)
     {
         if (!File.Exists(shell)) return;
@@ -430,7 +430,7 @@ static class CoreTests
         Directory.Delete(home, true);
     }
 
-    // docker/ssh-lab への実接続。HOLOTERM_SSH_CONFIG を指定したときだけ実行する
+    // Real connections to docker/ssh-lab. Runs only when HOLOTERM_SSH_CONFIG is set
     static void MultiHop(string config)
     {
         var request = Request("ssh", "-F", config, "container-1");

@@ -1,0 +1,18 @@
+/* The colors of the app: cyan lines and magenta accents on deep blue */
+:root {
+  --sl-color-accent-low: #06313b;
+  --sl-color-accent: #0e8fa6;
+  --sl-color-accent-high: #a6f7ff;
+}
+:root[data-theme='dark'] {
+  --sl-color-black: #050a18;
+  --sl-color-gray-6: #0b1226;
+  --sl-color-bg-nav: #080e1f;
+  --sl-color-bg-sidebar: #080e1f;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #cdf4fa;
+  --sl-color-accent: #0a7389;
+  --sl-color-accent-high: #06404c;
+}
+.hero img { border-radius: 12px; }

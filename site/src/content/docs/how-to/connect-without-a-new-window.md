@@ -1,4 +1,7 @@
-# Connect without opening a new window
+---
+title: Connect without opening a new window
+description: Run ssh in the current window.
+---
 
 Put `command` in front:
 

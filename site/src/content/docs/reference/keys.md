@@ -1,4 +1,7 @@
-# Keys and mouse
+---
+title: Keys and mouse
+description: Keyboard shortcuts and mouse operations.
+---
 
 Keys are written for macOS. On Windows:
 

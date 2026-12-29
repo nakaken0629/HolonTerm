@@ -1,8 +1,16 @@
-# Your first connections with HolonTerm
+---
+title: Your first connections with HolonTerm
+description: Connect to two practice servers and move between the windows.
+---
 
 In this tutorial you build HolonTerm, connect to two practice servers on your own machine, and move between the windows.
 
-You need macOS, Unity 6000.4.2f1 and Docker (running). Start in a normal terminal, in the HolonTerm repository.
+You need macOS, Unity 6000.4.2f1 and Docker (running). Get the source code first, then work in its folder:
+
+```sh
+git clone https://github.com/nakaken0629/HolonTerm.git
+cd HolonTerm
+```
 
 ## 1. Start the practice servers
 
@@ -57,4 +65,4 @@ Type `exit` in `container-2`, then `exit` in `container-1`. Each window closes a
 docker compose -f docker/ssh-lab/compose.yaml down
 ```
 
-You have connected through two servers and moved between their windows. Next, try [keeping several connections open](../how-to/keep-several-connections-open.md).
+You have connected through two servers and moved between their windows. Next, try [keeping several connections open](/how-to/keep-several-connections-open/).

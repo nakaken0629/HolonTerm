@@ -1,0 +1,25 @@
+---
+title: HolonTerm
+description: ssh の接続先が電脳空間に浮かぶ、macOS と Windows 向けのサイバーパンク風ターミナル。
+template: splash
+hero:
+  tagline: macOS と Windows 向けのサイバーパンク風ターミナル。ssh の接続先が電脳空間に浮かびます。
+  actions:
+    - text: インストール
+      link: /ja/install/
+      icon: right-arrow
+    - text: GitHub で見る
+      link: https://github.com/nakaken0629/HolonTerm
+      icon: external
+      variant: minimal
+---
+
+import connections from '../../../../../docs/images/connections.jpg';
+import terminal from '../../../../../docs/images/terminal.jpg';
+import { Image } from 'astro:assets';
+
+<Image src={connections} alt="それぞれ球体に包まれ、データの流れるケーブルでつながった2つの接続先" />
+
+HolonTerm で `ssh` を実行すると、接続先は奥に新しいウィンドウとして開きます。ウィンドウは球体に包まれ、手前のウィンドウとデータの流れるケーブルでつながります。
+
+<Image src={terminal} alt="電脳空間に浮かぶターミナルウィンドウと、その奥の2つの接続先" />

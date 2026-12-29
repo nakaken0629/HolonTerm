@@ -13,3 +13,8 @@
 *.slnx
 .vscode/
 /dist/
+
+# Website
+site/node_modules/
+site/dist/
+site/.astro/

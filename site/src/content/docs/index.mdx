@@ -1,0 +1,25 @@
+---
+title: HolonTerm
+description: A cyberpunk terminal for macOS and Windows whose ssh sessions float in cyberspace.
+template: splash
+hero:
+  tagline: A cyberpunk terminal for macOS and Windows. Your ssh sessions float in cyberspace.
+  actions:
+    - text: Install
+      link: /install/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/nakaken0629/HolonTerm
+      icon: external
+      variant: minimal
+---
+
+import connections from '../../../../docs/images/connections.jpg';
+import terminal from '../../../../docs/images/terminal.jpg';
+import { Image } from 'astro:assets';
+
+<Image src={connections} alt="Two connections, each inside its own sphere and joined by cables carrying data" />
+
+Running `ssh` in HolonTerm opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.
+
+<Image src={terminal} alt="A terminal window floating in cyberspace, with two connections behind it" />

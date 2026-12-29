@@ -1,4 +1,7 @@
-# Keep several connections open
+---
+title: Keep several connections open
+description: Work with several connections at the same time.
+---
 
 1. Connect in the background:
 

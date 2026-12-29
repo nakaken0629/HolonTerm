@@ -1,4 +1,7 @@
-# Server menu
+---
+title: Server menu
+description: The list of servers shown on Windows.
+---
 
 On Windows the first window is a menu of servers, because there is no local shell to start from.
 

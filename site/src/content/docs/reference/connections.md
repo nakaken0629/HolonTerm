@@ -1,4 +1,7 @@
-# Connections and windows
+---
+title: Connections and windows
+description: Which commands open windows, and what happens to them.
+---
 
 ## Which commands open a window
 
@@ -16,7 +19,7 @@ The wrapper applies to `ssh` typed in an interactive shell: zsh or bash locally.
 
 Other commands, including `telnet`, run in the current window.
 
-On Windows there is no local shell: connections start from the [server menu](server-menu.md). `ssh` typed on a connected server opens a new window as described here.
+On Windows there is no local shell: connections start from the [server menu](/reference/server-menu/). `ssh` typed on a connected server opens a new window as described here.
 
 ## Root windows
 

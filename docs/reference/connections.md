@@ -17,6 +17,8 @@ The functions apply to `ssh` and `telnet` typed in an interactive shell: zsh or 
 
 `telnet` is not included in macOS and has to be installed separately. telnet support has not been tested.
 
+On Windows there is no local shell: connections start from the [server menu](server-menu.md). `ssh` typed on a connected server opens a new window as described here.
+
 ## While connected
 
 A window that is waiting for a connection opened from it is read only: you can scroll, select and copy, but not type, paste or close it.

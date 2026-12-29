@@ -83,6 +83,77 @@ static class CoreTests
         Check("chunk used once", null, reader.Read("7777;T;1;bg"));
     }
 
+    static void Windows()
+    {
+        Check("command line plain", "ssh -t host", WindowsCommandLine.Join(new[] { "ssh", "-t", "host" }));
+        Check("command line space", "\"a b\" \"\"", WindowsCommandLine.Join(new[] { "a b", "" }));
+        Check("command line quote", "\"say \\\"hi\\\"\"", WindowsCommandLine.Join(new[] { "say \"hi\"" }));
+        Check("command line backslash", "C:\\a\\b \"C:\\a b\\\\\"", WindowsCommandLine.Join(new[] { "C:\\a\\b", "C:\\a b\\" }));
+        var exe = new OpenRequest { Path = "/x/ssh.exe" };
+        Check("exe name", "ssh", exe.Name);
+    }
+
+    static string ReadAll(IPty pty, Terminal terminal)
+    {
+        var buf = new byte[4096];
+        int n;
+        while ((n = pty.Read(buf)) > 0) terminal.Feed(buf, n);
+        var sb = new StringBuilder();
+        for (int y = 0; y < terminal.Rows; y++) sb.AppendLine(terminal.Screen.LineText(y));
+        return sb.ToString();
+    }
+
+    static void Menu()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "holoterm-menu-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "conf.d"));
+        File.WriteAllText(Path.Combine(dir, "config"), "Include conf.d/*\nHost web db\n  User me\nHost *.internal\n# Host hidden\n");
+        File.WriteAllText(Path.Combine(dir, "conf.d", "a"), "host=build\n");
+        var config = Path.Combine(dir, "config");
+        Check("config hosts", "build,web,db", string.Join(",", SshConfig.Hosts(config)));
+        Check("config missing", 0, SshConfig.Hosts(Path.Combine(dir, "none")).Count);
+
+        var history = Path.Combine(dir, "state", "recent.txt");
+        var menu = new HostMenu("/usr/bin/ssh", config, history, 80, 24);
+        var t = new Terminal(80, 24);
+        var reader = new OpenRequestReader(menu.Token);
+        OpenRequest request = null;
+        t.Osc += s => request = reader.Read(s) ?? request;
+        void Press(string s) => menu.Write(Encoding.UTF8.GetBytes(s));
+
+        Check("menu lists", true, ReadAll(menu, t).Contains("> build"));
+        Press("\x1b[B");
+        Check("menu moves", true, ReadAll(menu, t).Contains("> web"));
+        Press("\r");
+        ReadAll(menu, t);
+        Check("menu connects", "ssh:web:True", request == null ? null : request.Name + ":" + string.Join(",", request.Args) + ":" + request.OpensShell());
+        request = null;
+        Press("x");
+        Press("\r");
+        ReadAll(menu, t);
+        Check("menu ignores input while connected", null, request);
+        Press(OpenRequest.Response("1", "255"));
+        var screen = ReadAll(menu, t);
+        Check("menu returns", true, screen.Contains("status 255") && screen.Contains("> web"));
+
+        foreach (var c in "-p 2222 me@example") Press(c.ToString());
+        Press("\r");
+        ReadAll(menu, t);
+        Check("menu typed with options", "-p,2222,me@example", request == null ? null : string.Join(",", request.Args));
+        Press(OpenRequest.Response("2", "0"));
+        Check("menu history", "-p 2222 me@example,web", string.Join(",", File.ReadAllLines(history)));
+        Check("menu history first", "-p 2222 me@example", new HostMenu("ssh", config, history, 80, 24).Entries[0]);
+
+        Press("d");
+        Press("b");
+        Check("menu filters", "db", string.Join(",", menu.Entries));
+        Press("\x1b");
+        Press("\x1b");
+        ReadAll(menu, t);
+        Check("menu quits", -1, menu.Read(new byte[16]));
+        Directory.Delete(dir, true);
+    }
+
     static int Main()
     {
         var t = New("ab\r\ncd");
@@ -133,6 +204,8 @@ static class CoreTests
 
         HistoryAndResize();
         Chunks();
+        Windows();
+        Menu();
         Selections();
         Requests();
         PtyRoundTrip();
@@ -355,10 +428,10 @@ static class CoreTests
     {
         public readonly Terminal Terminal = new Terminal(200, 50);
         public OpenRequest Request;
-        readonly PtySession pty;
+        readonly IPty pty;
         readonly byte[] buf = new byte[4096];
 
-        public Session(PtySession pty, string token)
+        public Session(IPty pty, string token)
         {
             this.pty = pty;
             var reader = new OpenRequestReader(token);

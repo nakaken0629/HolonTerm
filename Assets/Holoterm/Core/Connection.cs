@@ -79,7 +79,7 @@ namespace Holoterm.Core
 
         static string Quote(string s) => "'" + s.Replace("'", "'\\''") + "'";
 
-        public PtySession Start(int cols, int rows)
+        public IPty Start(int cols, int rows)
         {
             var first = hops[0];
             var env = PtySession.BaseEnvironment();

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace Holoterm.Core
 {
     /// <summary>The PTY of one child process. Call every method from the same thread.</summary>
-    public sealed class PtySession : IDisposable
+    public sealed class PtySession : IPty
     {
         const string Lib = "holopty";
 
@@ -24,7 +24,7 @@ namespace Holoterm.Core
 
         public bool IsOpen => fd >= 0;
 
-        public static PtySession StartLoginShell(int cols, int rows, ShellIntegration integration = null)
+        public static IPty StartLoginShell(int cols, int rows, ShellIntegration integration = null)
         {
             var shell = Environment.GetEnvironmentVariable("SHELL");
             if (string.IsNullOrEmpty(shell)) shell = "/bin/zsh";
@@ -49,9 +49,13 @@ namespace Holoterm.Core
             return env;
         }
 
-        public static PtySession Start(string path, IEnumerable<string> argv, Dictionary<string, string> env,
+        public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
+
+        public static IPty Start(string path, IEnumerable<string> argv, Dictionary<string, string> env,
                                        string cwd, int cols, int rows)
         {
+            if (IsWindows) return ConPtySession.Start(path, argv, env, cwd, cols, rows);
+
             var args = new List<string>(argv) { null };
             var envp = new List<string>();
             foreach (var kv in env) envp.Add(kv.Key + "=" + kv.Value);

@@ -11,7 +11,7 @@
 
 | Layer | Role | Approach |
 |---|---|---|
-| Session | Input and output of the shell | A small native C plugin opens a PTY. |
+| Session | Input and output of the shell | macOS: a small native C plugin opens a PTY. Windows: the pseudo console (ConPTY), called from C# |
 | Emulator | VT/xterm escape sequences and the screen buffer | Written for this project in `Assets/Holoterm/Core`, independent of Unity so that it can be unit tested |
 | Renderer | Drawing text | Meshes textured by a dynamic OS font, with wide-character support |
 | Window | Panels in 3D space, focus and the parent-child tree | Each connection remembers the window it was opened from |
@@ -21,6 +21,12 @@
 
 A connection goes "further away" than where you started, so each one is placed farther into the scene and the camera travels to it. Spheres mark what belongs to one connection. The cables show the route, and are hidden while you are inside a sphere so that they do not compete with the text.
 
+## Why Windows uses its own ssh.exe
+
+Running the OpenSSH client that ships with Windows, instead of an SSH library, keeps the user's keys, `~/.ssh/config` and password prompts working, and lets the same connection code serve both systems.
+
+The server menu behaves like a shell to the rest of the program: it sends the same notice as the `ssh` wrapper and receives the same reply, so windows open and close the same way.
+
 ## Status
 
 Implemented: local shell, effects, windows for ssh, Japanese input, copy and paste.
@@ -28,4 +34,4 @@ Implemented: local shell, effects, windows for ssh, Japanese input, copy and pas
 Not yet done:
 
 - telnet is untested, and macOS does not ship a `telnet` command. It has to be decided whether to bundle one or to implement the protocol.
-- Windows support, including the screen for choosing the starting server. The plan is an SSH library such as SSH.NET and an own telnet implementation.
+- On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand. telnet is not offered in the server menu.

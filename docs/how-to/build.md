@@ -1,13 +1,13 @@
 # Build holoterm
 
-Requirements: macOS and Unity 6000.4.2f1.
+Requirements: Unity 6000.4.2f1 on macOS. A Windows build also needs the **Windows Build Support (Mono)** module.
 
 ## Build from the Unity editor
 
 1. Open the repository as a Unity project.
-2. Choose **holoterm > Build macOS**.
+2. Choose **holoterm > Build macOS** or **holoterm > Build Windows**.
 
-The app is written to `Build/holoterm.app`.
+The macOS app is written to `Build/holoterm.app`, the Windows one to `Build/windows/`.
 
 ## Build from the command line
 
@@ -19,7 +19,7 @@ Close the project in the editor first.
   -executeMethod Holoterm.EditorTools.Build.Mac -logFile build.log
 ```
 
-Use `Holoterm.EditorTools.Build.MacDevelopment` for a development build.
+For Windows use `Holoterm.EditorTools.Build.Windows`. Add `Development` to either method name for a development build.
 
 ## Rebuild the PTY plugin
 

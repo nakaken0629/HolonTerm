@@ -51,18 +51,33 @@ namespace Holoterm
             cam.gameObject.AddComponent<PostFx>();
             space = new GameObject("Cyberspace").AddComponent<Cyberspace>();
 
-            var integration = new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell"));
             var root = NewWindow();
             screenSize = new Vector2Int(UnityEngine.Screen.width, UnityEngine.Screen.height);
             grid = CurrentGrid();
             Input.imeCompositionMode = IMECompositionMode.On;
-            root.OpenLocalShell(grid.x, grid.y, integration);
+            // Windows has no local shell to start from, so the first window is a list of servers
+            if (Platform.Windows || Array.IndexOf(Environment.GetCommandLineArgs(), "-holotermHostMenu") >= 0)
+                root.OpenHostMenu(NewHostMenu());
+            else
+                root.OpenLocalShell(grid.x, grid.y, new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell")));
             root.OpenRequested += OnOpenRequested;
             root.Settle();
             windows.Add(root);
             current = root;
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
+        }
+
+        HostMenu NewHostMenu()
+        {
+            var ssh = Platform.Windows
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", "ssh.exe")
+                : "/usr/bin/ssh";
+            var config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "config");
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-holotermSshConfig");
+            if (i >= 0 && i + 1 < args.Length) config = args[i + 1];
+            return new HostMenu(ssh, config, Path.Combine(Application.persistentDataPath, "recent-hosts.txt"), grid.x, grid.y);
         }
 
         static TerminalWindow NewWindow() => new GameObject("TerminalWindow").AddComponent<TerminalWindow>();
@@ -151,7 +166,7 @@ namespace Holoterm
 
         bool HandleZoom(Event e)
         {
-            if (e.type != EventType.KeyDown || !e.command) return false;
+            if (e.type != EventType.KeyDown || !Platform.ZoomShortcut(e)) return false;
             switch (e.keyCode)
             {
                 // On JIS keyboards + is on the ; key
@@ -264,10 +279,10 @@ namespace Holoterm
             else if (!HandleZoom(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
         }
 
-        // Cmd+Option and arrows move without closing: up to the connection, down to the origin, left/right to a sibling
+        // Cmd+Option (Ctrl+Alt on Windows) and arrows move without closing: up to the connection, down to the origin, left/right to a sibling
         bool HandleSwitch(Event e)
         {
-            if (e.type != EventType.KeyDown || !e.command || !e.alt) return false;
+            if (e.type != EventType.KeyDown || !Platform.SwitchShortcut(e)) return false;
             var from = Focused;
             if (from == null) return false;
             TerminalWindow to = null;
@@ -347,7 +362,7 @@ namespace Holoterm
                     case "-holotermZoom": SetZoom(float.Parse(value)); break;
                     case "-holotermCompose": debugComposition = value; break;
                     case "-holotermKey":
-                        HandleInput(new Event { type = EventType.KeyDown, command = true, alt = true,
+                        HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows, alt = true,
                             keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), value + "Arrow", true) });
                         break;
                     case "-holotermDrag":

@@ -50,7 +50,8 @@ namespace Holoterm.Core
         public string[] Args;
         /// <summary>Run in the background. The caller does not wait for a reply and has already moved on.</summary>
         public bool Background;
-        public string Name => System.IO.Path.GetFileName(Path);
+        public string Name => System.IO.Path.GetExtension(Path).Equals(".exe", StringComparison.OrdinalIgnoreCase)
+            ? System.IO.Path.GetFileNameWithoutExtension(Path) : System.IO.Path.GetFileName(Path);
 
         /// <summary>
         /// Null when the secret does not match, so that output from a server cannot run a local command.

@@ -1,5 +1,14 @@
 # Keys and mouse
 
+Keys are written for macOS. On Windows:
+
+| macOS | Windows |
+|---|---|
+| `Cmd+Option+arrows` | `Ctrl+Alt+arrows` |
+| `Cmd+C`, `Cmd+V`, `Cmd+W` | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+Shift+W` |
+| `Cmd+Up` / `Down` | `Ctrl+Shift+Up` / `Down` |
+| `Cmd++`, `Cmd+-`, `Cmd+0` | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
+
 ## Windows
 
 | Input | Action |

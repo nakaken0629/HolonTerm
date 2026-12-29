@@ -14,7 +14,7 @@ namespace Holoterm
         static float cellWidth, cellHeight;
 
         Terminal terminal;
-        PtySession pty;
+        IPty pty;
         Font font;
         MeshLayer back, text, hologram;
         Material flat, glow;
@@ -66,7 +66,7 @@ namespace Holoterm
             set { if (waiting != value) { waiting = value; dirty = true; } }
         }
 
-        const string WaitingLabel = "  [read only: Cmd+Option+↑ for the connection]";
+        static string WaitingLabel => "  [read only: " + Platform.SwitchName + "+↑ for the connection]";
 
         /// <summary>Skips the effects and makes it fully open.</summary>
         public void Settle()
@@ -107,7 +107,7 @@ namespace Holoterm
         static void Measure()
         {
             if (cellWidth > 0) return;
-            var probe = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Hiragino Sans" }, FontSize);
+            var probe = Font.CreateDynamicFontFromOSFont(Platform.Fonts, FontSize);
             probe.RequestCharactersInTexture("M", FontSize);
             probe.GetCharacterInfo('M', out var m, FontSize);
             cellWidth = m.advance;
@@ -184,6 +184,14 @@ namespace Holoterm
             pty = PtySession.StartLoginShell(cols, rows, integration);
         }
 
+        public void OpenHostMenu(HostMenu menu)
+        {
+            title = "holoterm";
+            Build(menu.Cols, menu.Rows);
+            Listen(menu.Token);
+            pty = menu;
+        }
+
         public void OpenConnection(int cols, int rows, TerminalWindow parent, string requestId, Connection connection)
         {
             Parent = parent;
@@ -208,7 +216,7 @@ namespace Holoterm
         void Build(int cols, int rows)
         {
             startedAt = Time.time;
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Menlo", "Hiragino Sans" }, FontSize);
+            font = Font.CreateDynamicFontFromOSFont(Platform.Fonts, FontSize);
             Measure();
             PixelSize = FrameSize(cols, rows);
             Font.textureRebuilt += OnFontRebuilt;
@@ -601,7 +609,7 @@ namespace Holoterm
             if (e.type == EventType.ScrollWheel) { Scroll(-e.delta.y); return; }
             if (e.type != EventType.KeyDown) return;
 
-            if (e.command)
+            if (Platform.Shortcut(e))
             {
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
                 else if (e.keyCode == KeyCode.C) Copy();

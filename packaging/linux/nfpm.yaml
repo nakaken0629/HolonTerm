@@ -21,6 +21,9 @@ contents:
   - src: ./icons/
     dst: /usr/share/icons/hicolor
     type: tree
+  # Listed so that removing the .rpm removes the folder too
+  - dst: /usr/share/doc/holonterm
+    type: dir
   - src: ./LICENSE
     dst: /usr/share/doc/holonterm/LICENSE
 overrides:

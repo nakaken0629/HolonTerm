@@ -37,5 +37,5 @@ Implemented: local shell, effects, windows for ssh, Japanese input, copy and pas
 
 Not yet done:
 
-- On Linux, nothing has been verified on physical hardware, on Ubuntu, or on a desktop other than Xfce. Input methods, sound and the applications menu entry have not been verified.
+- On Linux, nothing has been verified on physical hardware. Input methods and sound have not been verified.
 - On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand.

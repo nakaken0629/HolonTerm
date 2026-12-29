@@ -9,6 +9,7 @@ namespace HolonTerm.EditorTools
     public static class Build
     {
         const string ScenePath = "Assets/HolonTerm/Main.unity";
+        const string IconPath = "Assets/HolonTerm/Icon/AppIcon.png";
 
         [MenuItem("HolonTerm/Build macOS")]
         public static void Mac() => Run(BuildTarget.StandaloneOSX, "Build/HolonTerm.app", BuildOptions.None);
@@ -20,6 +21,20 @@ namespace HolonTerm.EditorTools
 
         public static void WindowsDevelopment() => Run(BuildTarget.StandaloneWindows64, "Build/windows/HolonTerm.exe", BuildOptions.Development);
 
+        // The default icon, from which Unity makes the sizes for every platform. Drawn in art/icon.svg
+        static void SetIcon()
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(IconPath);
+            if (importer.mipmapEnabled || importer.textureCompression != TextureImporterCompression.Uncompressed)
+            {
+                importer.mipmapEnabled = false;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        }
+
         static void Run(BuildTarget target, string output, BuildOptions options)
         {
             if (!File.Exists(ScenePath))
@@ -29,6 +44,7 @@ namespace HolonTerm.EditorTools
             }
             PlayerSettings.companyName = "Kenji Nakagaki";
             PlayerSettings.productName = "HolonTerm";
+            SetIcon();
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.holonterm.HolonTerm");
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1440;

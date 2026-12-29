@@ -28,3 +28,13 @@ Only needed after changing `native/holonpty.c`. Requires the Xcode Command Line 
 ```sh
 native/build.sh
 ```
+
+## Change the app icon
+
+Edit `art/icon.svg`, then render it (requires `brew install librsvg`):
+
+```sh
+art/render-icon.sh
+```
+
+The next build uses the new `Assets/HolonTerm/Icon/AppIcon.png`.

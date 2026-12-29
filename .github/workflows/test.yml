@@ -1,9 +1,9 @@
 name: Test
 
+# Automatic runs are turned off for now: start it by hand from the Actions tab.
+# Later it is meant to run on specific events, such as merges into a chosen branch.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

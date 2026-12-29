@@ -51,6 +51,8 @@ namespace HolonTerm.EditorTools
             PlayerSettings.defaultScreenWidth = 1440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.resizableWindow = true;
+            // Start straight in cyberspace, without the "Made with Unity" screen (optional since Unity 6)
+            PlayerSettings.SplashScreen.show = false;
 #if UNITY_EDITOR_OSX
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64ARM64;
 #endif

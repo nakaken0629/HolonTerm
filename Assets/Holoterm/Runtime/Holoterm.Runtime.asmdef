@@ -1,1 +1,0 @@
-{ "name": "Holoterm.Runtime", "references": ["Holoterm.Core"], "autoReferenced": true }

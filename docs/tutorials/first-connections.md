@@ -1,8 +1,8 @@
-# Your first connections with holoterm
+# Your first connections with HolonTerm
 
-In this tutorial you build holoterm, connect to two practice servers on your own machine, and move between the windows.
+In this tutorial you build HolonTerm, connect to two practice servers on your own machine, and move between the windows.
 
-You need macOS, Unity 6000.4.2f1 and Docker (running). Start in a normal terminal, in the holoterm repository.
+You need macOS, Unity 6000.4.2f1 and Docker (running). Start in a normal terminal, in the HolonTerm repository.
 
 ## 1. Start the practice servers
 
@@ -12,22 +12,22 @@ docker/ssh-lab/up.sh
 
 The last line shows an `ssh -F ... container-1` command. The servers are ready.
 
-## 2. Build and start holoterm
+## 2. Build and start HolonTerm
 
-Open the project in Unity and choose **holoterm > Build macOS**. When the build finishes:
+Open the project in Unity and choose **HolonTerm > Build macOS**. When the build finishes:
 
 ```sh
-open Build/holoterm.app
+open Build/HolonTerm.app
 ```
 
 A terminal window appears, floating in cyberspace.
 
 ## 3. Connect to a server
 
-In the holoterm window, go to the repository and connect:
+In the HolonTerm window, go to the repository and connect:
 
 ```sh
-cd /path/to/holoterm
+cd /path/to/HolonTerm
 ssh -F docker/ssh-lab/ssh_config container-1
 ```
 

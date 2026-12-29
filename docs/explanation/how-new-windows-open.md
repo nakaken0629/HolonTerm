@@ -1,17 +1,17 @@
 # How new windows are opened
 
-A terminal emulator only sees bytes, so it cannot tell that `ssh` was typed in the shell. holoterm therefore integrates with the shell.
+A terminal emulator only sees bytes, so it cannot tell that `ssh` was typed in the shell. HolonTerm therefore integrates with the shell.
 
 ## The exchange
 
-1. holoterm defines `ssh` and `telnet` wrapper functions in the interactive shell it starts. It does not rely on `PATH`, which login scripts reorder.
-2. The wrapper reports the arguments to holoterm with a private OSC escape sequence and waits.
-3. holoterm opens a child window and runs the real `ssh` in its PTY.
-4. When that ends, holoterm closes the window and sends the exit status back to the wrapper.
+1. HolonTerm defines `ssh` and `telnet` wrapper functions in the interactive shell it starts. It does not rely on `PATH`, which login scripts reorder.
+2. The wrapper reports the arguments to HolonTerm with a private OSC escape sequence and waits.
+3. HolonTerm opens a child window and runs the real `ssh` in its PTY.
+4. When that ends, HolonTerm closes the window and sends the exit status back to the wrapper.
 
 ## Trust
 
-Server output also reaches the terminal, and must not be able to start commands on your machine. Each notice carries a secret known only to the shell that holoterm set up; notices without it are ignored.
+Server output also reaches the terminal, and must not be able to start commands on your machine. Each notice carries a secret known only to the shell that HolonTerm set up; notices without it are ignored.
 
 ## Several hops
 

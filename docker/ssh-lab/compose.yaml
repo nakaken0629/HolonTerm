@@ -1,8 +1,8 @@
-name: holoterm-ssh-lab
+name: holonterm-ssh-lab
 
 x-server: &server
   build: .
-  image: holoterm-ssh-lab
+  image: holonterm-ssh-lab
   volumes:
     - ./keys:/keys:ro
 

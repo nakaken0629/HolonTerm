@@ -1,0 +1,41 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace HolonTerm.EditorTools
+{
+    public static class Build
+    {
+        const string ScenePath = "Assets/HolonTerm/Main.unity";
+
+        [MenuItem("HolonTerm/Build macOS")]
+        public static void Mac() => Run(BuildTarget.StandaloneOSX, "Build/HolonTerm.app", BuildOptions.None);
+
+        public static void MacDevelopment() => Run(BuildTarget.StandaloneOSX, "Build/HolonTerm.app", BuildOptions.Development);
+
+        [MenuItem("HolonTerm/Build Windows")]
+        public static void Windows() => Run(BuildTarget.StandaloneWindows64, "Build/windows/HolonTerm.exe", BuildOptions.None);
+
+        public static void WindowsDevelopment() => Run(BuildTarget.StandaloneWindows64, "Build/windows/HolonTerm.exe", BuildOptions.Development);
+
+        static void Run(BuildTarget target, string output, BuildOptions options)
+        {
+            if (!File.Exists(ScenePath))
+            {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(scene, ScenePath);
+            }
+            PlayerSettings.productName = "HolonTerm";
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1440;
+            PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.resizableWindow = true;
+
+            var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, output,
+                target, options);
+            if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+    }
+}

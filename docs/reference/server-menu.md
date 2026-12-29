@@ -24,4 +24,4 @@ Typed text with a space is used as `ssh` arguments, for example `-p 2222 me@host
 | Item | Location |
 |---|---|
 | ssh program | `%SystemRoot%\System32\OpenSSH\ssh.exe` |
-| Recent destinations | `recent-hosts.txt` in Unity's persistent data folder for holoterm |
+| Recent destinations | `recent-hosts.txt` in Unity's persistent data folder for HolonTerm |

@@ -12,7 +12,7 @@
 | Layer | Role | Approach |
 |---|---|---|
 | Session | Input and output of the shell | macOS: a small native C plugin opens a PTY. Windows: the pseudo console (ConPTY), called from C# |
-| Emulator | VT/xterm escape sequences and the screen buffer | Written for this project in `Assets/Holoterm/Core`, independent of Unity so that it can be unit tested |
+| Emulator | VT/xterm escape sequences and the screen buffer | Written for this project in `Assets/HolonTerm/Core`, independent of Unity so that it can be unit tested |
 | Renderer | Drawing text | Meshes textured by a dynamic OS font, with wide-character support |
 | Window | Panels in 3D space, focus and the parent-child tree | Each connection remembers the window it was opened from |
 | Effects | Background, spheres, cables, glow, scanlines and movement | Built-in render pipeline with custom shaders |

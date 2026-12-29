@@ -13,5 +13,5 @@ If Unity is installed somewhere else, set `UNITY` to the path of `Unity.app`.
 [Start the test servers](use-the-ssh-test-servers.md), then:
 
 ```sh
-HOLOTERM_SSH_CONFIG="$PWD/docker/ssh-lab/ssh_config" tests/run.sh
+HOLONTERM_SSH_CONFIG="$PWD/docker/ssh-lab/ssh_config" tests/run.sh
 ```

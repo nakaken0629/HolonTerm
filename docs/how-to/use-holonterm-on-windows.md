@@ -1,0 +1,17 @@
+# Use HolonTerm on Windows
+
+Requirements: Windows 10 version 1809 or later, with the OpenSSH Client that Windows includes.
+
+1. [Build HolonTerm for Windows](build.md) and copy the whole `Build/windows` folder to the Windows machine.
+2. Optionally, list your servers in `%USERPROFILE%\.ssh\config`:
+
+   ```
+   Host web
+     HostName web.example.com
+     User me
+   ```
+
+3. Run `HolonTerm.exe`.
+4. Choose a server with `Up` and `Down` and press `Enter`, or type `user@host` and press `Enter`.
+
+Log out of the server to return to the menu. To quit, press `Esc` in the menu with nothing typed.

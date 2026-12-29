@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p keys
-[ -f keys/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C holoterm-ssh-lab -f keys/id_ed25519
+[ -f keys/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C holonterm-ssh-lab -f keys/id_ed25519
 
 {
   for n in 1 2 3 4 5; do

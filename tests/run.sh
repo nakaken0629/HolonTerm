@@ -9,6 +9,6 @@ API="$SCRIPTING/MonoBleedingEdge/lib/mono/4.7.1-api"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 "$MONO/mono" "$SCRIPTING/MonoBleedingEdge/lib/mono/4.5/csc.exe" -nologo -noconfig -nostdlib \
-  -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" -out:"$OUT/tests.exe" Assets/Holoterm/Core/*.cs tests/CoreTests.cs
-cp Assets/Plugins/macOS/libholopty.dylib "$OUT/"
+  -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" -out:"$OUT/tests.exe" Assets/HolonTerm/Core/*.cs tests/CoreTests.cs
+cp Assets/Plugins/macOS/libholonpty.dylib "$OUT/"
 DYLD_LIBRARY_PATH="$OUT" "$MONO/mono" "$OUT/tests.exe"

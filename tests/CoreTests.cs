@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading;
-using Holoterm.Core;
+using HolonTerm.Core;
 
 static class CoreTests
 {
@@ -105,7 +105,7 @@ static class CoreTests
 
     static void Menu()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "holoterm-menu-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(Path.GetTempPath(), "holonterm-menu-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dir, "conf.d"));
         File.WriteAllText(Path.Combine(dir, "config"), "Include conf.d/*\nHost web db\n  User me\nHost *.internal\n# Host hidden\n");
         File.WriteAllText(Path.Combine(dir, "conf.d", "a"), "host=build\n");
@@ -213,7 +213,7 @@ static class CoreTests
         Wrapper("/bin/bash");
         Connections();
         foreach (var shell in new[] { "/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash" }) Bootstrap(shell);
-        var config = Environment.GetEnvironmentVariable("HOLOTERM_SSH_CONFIG");
+        var config = Environment.GetEnvironmentVariable("HOLONTERM_SSH_CONFIG");
         if (config != null) MultiHop(config);
         Console.WriteLine($"{total - failed}/{total} passed");
         return failed == 0 ? 0 : 1;
@@ -313,7 +313,7 @@ static class CoreTests
     // Install the wrappers into real shells and check the round trip with a fake ssh
     static void Wrapper(string shell)
     {
-        var home = Path.Combine(Path.GetTempPath(), "holoterm test " + Guid.NewGuid().ToString("N"));
+        var home = Path.Combine(Path.GetTempPath(), "holonterm test " + Guid.NewGuid().ToString("N"));
         var bin = Path.Combine(home, "bin");
         Directory.CreateDirectory(bin);
         File.WriteAllText(Path.Combine(bin, "ssh"), "#!/bin/sh\necho \"real:$*\"\n");
@@ -382,7 +382,7 @@ static class CoreTests
             Check(shell + " passthrough", true, wait(() => screen().Contains("real:host uptime")));
 
             request = null;
-            send("ssh piped | cat; echo token=[$HOLOTERM_TOKEN]\r");
+            send("ssh piped | cat; echo token=[$HOLONTERM_TOKEN]\r");
             Check(shell + " pipe bypass", true, wait(() => screen().Contains("real:piped")));
             Check(shell + " token hidden", true, wait(() => screen().Contains("token=[]")));
             Check(shell + " no request", null, request);
@@ -470,7 +470,7 @@ static class CoreTests
     static void Bootstrap(string shell)
     {
         if (!File.Exists(shell)) return;
-        var home = Path.Combine(Path.GetTempPath(), "holoterm-remote-" + Guid.NewGuid().ToString("N"));
+        var home = Path.Combine(Path.GetTempPath(), "holonterm-remote-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(home);
         var rc = "PS1='$ '\nHISTFILE=/dev/null\nMARK=rc-loaded\n";
         foreach (var name in new[] { ".zshrc", ".profile", ".bash_profile" }) File.WriteAllText(Path.Combine(home, name), rc);
@@ -498,12 +498,12 @@ static class CoreTests
                 Check(shell + " remote exit code", true, s.Wait(() => s.Screen.Contains("code=3")));
                 Check(shell + " user rc", true, s.Screen.Contains("rc-loaded"));
             }
-            Check(shell + " temp removed", 0, Directory.GetDirectories(home, "holoterm.*").Length);
+            Check(shell + " temp removed", 0, Directory.GetDirectories(home, "holonterm.*").Length);
         }
         Directory.Delete(home, true);
     }
 
-    // Real connections to docker/ssh-lab. Runs only when HOLOTERM_SSH_CONFIG is set
+    // Real connections to docker/ssh-lab. Runs only when HOLONTERM_SSH_CONFIG is set
     static void MultiHop(string config)
     {
         var request = Request("ssh", "-F", config, "container-1");

@@ -7,6 +7,10 @@
 - On macOS and Linux, start with the local shell. On Windows, which has no local shell to start from, let the user choose a starting server.
 - Built with Unity.
 
+## Out of scope
+
+telnet. Only ssh connections open new windows; `telnet` runs in the current window like any other command.
+
 ## Layers
 
 | Layer | Role | Approach |
@@ -33,5 +37,4 @@ Implemented: local shell, effects, windows for ssh, Japanese input, copy and pas
 
 Not yet done:
 
-- telnet is untested, and macOS does not ship a `telnet` command. It has to be decided whether to bundle one or to implement the protocol.
-- On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand. telnet is not offered in the server menu.
+- On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand.

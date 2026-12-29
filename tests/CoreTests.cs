@@ -300,8 +300,6 @@ static class CoreTests
         Check("ssh forward only", false, Opens("ssh", "-fNL", "8080:localhost:80", "host"));
         Check("ssh version", false, Opens("ssh", "-V"));
         Check("ssh no args", false, Opens("ssh"));
-        Check("telnet host", true, Opens("telnet", "host", "23"));
-        Check("telnet no args", false, Opens("telnet"));
 
         string osc = null;
         var t = new Terminal(10, 4);
@@ -421,7 +419,6 @@ static class CoreTests
         var command = Connection.FromLocal(Request("ssh", "-t", "a", "tmux"));
         Check("no install with command", null, command.Token);
         Check("command untouched", "-t,a,tmux", string.Join(",", command.Arguments()));
-        Check("no install for telnet", null, Connection.FromLocal(Request("telnet", "a")).Token);
     }
 
     sealed class Session : IDisposable

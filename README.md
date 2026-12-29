@@ -4,7 +4,7 @@ A cyberpunk terminal for macOS and Windows in which terminal windows float in cy
 
 ![Two connections, each inside its own sphere and joined by cables carrying data](docs/images/connections.jpg)
 
-Running `ssh` or `telnet` in a HolonTerm shell opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.
+Running `ssh` in a HolonTerm shell opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.
 
 ![A terminal window floating in cyberspace, with two connections behind it](docs/images/terminal.jpg)
 
@@ -19,7 +19,7 @@ HolonTerm is in early development. There are no prebuilt downloads yet, so you [
 
 Known limits:
 
-- telnet has not been tested.
+- Only ssh connections open new windows. telnet is out of scope.
 - On Windows, typing, mouse operation, input methods and password prompts have had little testing.
 - To open windows for further connections, HolonTerm loads shell functions on the servers you connect to. See [how it works](docs/explanation/how-new-windows-open.md) and [how to connect without it](docs/how-to/connect-without-a-new-window.md).
 

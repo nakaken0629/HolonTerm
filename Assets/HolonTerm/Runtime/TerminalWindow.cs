@@ -23,7 +23,6 @@ namespace HolonTerm
         float spacing, cameraLevel; // depth between levels, and the level the camera is at
         HoloSphere sphere;
         bool focused, waiting;
-        float startedAt;
         bool ended, closing;
         int exitCode;
         int scrollOffset;      // how many lines back the view is scrolled
@@ -215,7 +214,6 @@ namespace HolonTerm
 
         void Build(int cols, int rows)
         {
-            startedAt = Time.time;
             font = Font.CreateDynamicFontFromOSFont(Platform.Fonts, FontSize);
             Measure();
             PixelSize = FrameSize(cols, rows);
@@ -313,11 +311,8 @@ namespace HolonTerm
             ended = true;
             pty.Dispose();
 
-            // If the connection failed, stay open so the error can be read.
-            // telnet returns non-zero even on a normal disconnect, so only when it ended quickly
-            bool failed = Connection != null && (Connection.Last.Name == "ssh"
-                ? exitCode == 255
-                : exitCode != 0 && Time.time - startedAt < 5);
+            // If the connection failed, stay open so the error can be read
+            bool failed = Connection != null && exitCode == 255;
             if (!failed) { closing = true; return; }
             var message = Encoding.UTF8.GetBytes($"\r\n\x1b[0;1;33m[connection closed ({exitCode}) - press Enter to close]\x1b[0m");
             terminal.Feed(message, message.Length);

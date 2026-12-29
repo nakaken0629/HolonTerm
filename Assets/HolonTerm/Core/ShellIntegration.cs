@@ -6,8 +6,8 @@ using System.Security.Cryptography;
 namespace HolonTerm.Core
 {
     /// <summary>
-    /// Adds ssh / telnet wrapper functions to the local shell (zsh and bash).
-    /// Being functions, they only affect commands typed in an interactive shell, not git or scp.
+    /// Adds an ssh wrapper function to the local shell (zsh and bash).
+    /// Being a function, it only affects commands typed in an interactive shell, not git or scp.
     /// </summary>
     public sealed class ShellIntegration
     {
@@ -33,7 +33,7 @@ namespace HolonTerm.Core
         }
 
         /// <summary>
-        /// The POSIX sh script run on the remote host. It installs the wrapper functions and opens a login shell.
+        /// The POSIX sh script run on the remote host. It installs the wrapper function and opens a login shell.
         /// Supports sh / ash / dash / bash / zsh. Other shells are opened as they are.
         /// </summary>
         public static string Bootstrap(string token) =>
@@ -48,12 +48,9 @@ cat > ""$d/rc"" <<'HOLONTERM_RC'
         const string RemoteFunctions = @"_holonterm_which() { echo ""$1""; }
 ";
 
-        const string RemoteTail = @"for _holonterm_c in ssh telnet; do
-  if command -v $_holonterm_c >/dev/null 2>&1; then
-    eval ""$_holonterm_c() { _holonterm_run $_holonterm_c \""\$@\""; }""
-  fi
-done
-unset _holonterm_c
+        const string RemoteTail = @"if command -v ssh >/dev/null 2>&1; then
+  eval 'ssh() { _holonterm_run ""$@""; }'
+fi
 HOLONTERM_RC
 case ${SHELL##*/} in
   bash)
@@ -119,24 +116,19 @@ unset PROMPT_COMMAND HOLONTERM_TOKEN HOLONTERM_DIR
 _holonterm_which() { whence -p $1 }
 _holonterm_install() {
   precmd_functions=(${precmd_functions:#_holonterm_install})
-  local c
-  for c in ssh telnet; do
-    if (( ! $+functions[$c] )) && whence -p $c >/dev/null; then
-      functions[$c]=""_holonterm_run $c \""\$@\""""
-    fi
-  done
+  if (( ! $+functions[ssh] )) && whence -p ssh >/dev/null; then
+    functions[ssh]='_holonterm_run ""$@""'
+  fi
 }
 precmd_functions+=(_holonterm_install)
 ";
 
         const string Bash = @"_holonterm_token=$HOLONTERM_TOKEN
 _holonterm_which() { type -P ""$1""; }
-for _holonterm_c in ssh telnet; do
-  if ! declare -F $_holonterm_c >/dev/null && type -P $_holonterm_c >/dev/null; then
-    eval ""function $_holonterm_c { _holonterm_run $_holonterm_c \""\$@\""; }""
-  fi
-done
-unset _holonterm_c PROMPT_COMMAND HOLONTERM_TOKEN HOLONTERM_DIR
+if ! declare -F ssh >/dev/null && type -P ssh >/dev/null; then
+  function ssh { _holonterm_run ""$@""; }
+fi
+unset PROMPT_COMMAND HOLONTERM_TOKEN HOLONTERM_DIR
 ";
 
         // Tell HolonTerm what to connect to, then wait until the child window closes and the reply arrives
@@ -151,8 +143,6 @@ unset _holonterm_c PROMPT_COMMAND HOLONTERM_TOKEN HOLONTERM_DIR
 }
 # Does this call open a shell? (reads the arguments the way SshCommandLine does)
 _holonterm_opens_shell() {
-  [ ""$1"" = ssh ] || return 0
-  shift
   local arg flag dest= cmd= tty= skip=
   for arg; do
     if [ -n ""$skip"" ]; then skip=; continue; fi
@@ -175,22 +165,20 @@ _holonterm_opens_shell() {
   [ -n ""$dest"" ] && { [ -z ""$cmd"" ] || [ -n ""$tty"" ]; }
 }
 _holonterm_run() {
-  local name=$1
-  shift
-  if [ ! -t 0 ] || [ ! -t 1 ]; then command $name ""$@""; return; fi
+  if [ ! -t 0 ] || [ ! -t 1 ]; then command ssh ""$@""; return; fi
   local id saved reply payload
   id=$$$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
-  payload=$(printf '%s\0' ""$(_holonterm_which $name)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')
+  payload=$(printf '%s\0' ""$(_holonterm_which ssh)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')
   # In the background the terminal settings and the reply are out of reach, so only notify
   if _holonterm_is_background; then
-    if _holonterm_opens_shell $name ""$@""; then
+    if _holonterm_opens_shell ""$@""; then
       # Split into pieces that each go out in one write. In one go, a prompt redraw lands in the middle
       printf '%s\n' ""$payload"" | fold -w 400 | while IFS= read -r reply; do
         printf '\033]7777;%s;%s;+;%s\007' ""$_holonterm_token"" ""$id"" ""$reply"" > /dev/tty
       done
       printf '\033]7777;%s;%s;bg\007' ""$_holonterm_token"" ""$id"" > /dev/tty
     else
-      command $name ""$@""
+      command ssh ""$@""
     fi
     return
   fi
@@ -203,7 +191,7 @@ _holonterm_run() {
   stty ""$saved""
   reply=${reply##*holonterm:$id:}
   case $reply in
-    pass) command $name ""$@"" ;;
+    pass) command ssh ""$@"" ;;
     *) return ""${reply:-1}"" ;;
   esac
 }

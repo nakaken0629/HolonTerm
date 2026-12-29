@@ -2,7 +2,7 @@
 
 ## Which commands open a window
 
-The functions apply to `ssh` and `telnet` typed in an interactive shell: zsh or bash locally. A function of the same name that you have defined yourself is not replaced. `git`, `scp` and `rsync` are not affected.
+The wrapper applies to `ssh` typed in an interactive shell: zsh or bash locally. An `ssh` function that you have defined yourself is not replaced. `git`, `scp` and `rsync` are not affected.
 
 | Command | Result |
 |---|---|
@@ -13,9 +13,8 @@ The functions apply to `ssh` and `telnet` typed in an interactive shell: zsh or 
 | `ssh` with input or output piped or redirected | Runs in the current window |
 | `ssh host &` | New window; the calling shell does not wait |
 | `ssh host command &` | Runs in the current window, in the background |
-| `telnet host` | New window |
 
-`telnet` is not included in macOS and has to be installed separately. telnet support has not been tested.
+Other commands, including `telnet`, run in the current window.
 
 On Windows there is no local shell: connections start from the [server menu](server-menu.md). `ssh` typed on a connected server opens a new window as described here.
 
@@ -25,10 +24,7 @@ A window that is waiting for a connection opened from it is read only: you can s
 
 ## When a connection ends
 
-The window closes and the exit status is returned to the calling shell. The window stays open, with the sphere turned red and the message `press Enter to close`, when:
-
-- `ssh` exits with status 255, or
-- `telnet` exits with a non-zero status within 5 seconds.
+The window closes and the exit status is returned to the calling shell. The window stays open, with the sphere turned red and the message `press Enter to close`, when `ssh` exits with status 255.
 
 ## Connecting from a remote host
 

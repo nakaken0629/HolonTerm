@@ -4,7 +4,7 @@ A terminal emulator only sees bytes, so it cannot tell that `ssh` was typed in t
 
 ## The exchange
 
-1. HolonTerm defines `ssh` and `telnet` wrapper functions in the interactive shell it starts. It does not rely on `PATH`, which login scripts reorder.
+1. HolonTerm defines an `ssh` wrapper function in the interactive shell it starts. It does not rely on `PATH`, which login scripts reorder.
 2. The wrapper reports the arguments to HolonTerm with a private OSC escape sequence and waits.
 3. HolonTerm opens a child window and runs the real `ssh` in its PTY.
 4. When that ends, HolonTerm closes the window and sends the exit status back to the wrapper.

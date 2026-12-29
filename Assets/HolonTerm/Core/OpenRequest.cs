@@ -43,7 +43,7 @@ namespace HolonTerm.Core
         }
     }
 
-    /// <summary>A "please connect" notice from the ssh / telnet wrapper inside a shell.</summary>
+    /// <summary>A "please connect" notice from the ssh wrapper inside a shell.</summary>
     public sealed class OpenRequest
     {
         public string Id, Path, WorkingDirectory, AuthSock, SearchPath;
@@ -75,13 +75,12 @@ namespace HolonTerm.Core
                 Id = parts[2], Path = fields[0], WorkingDirectory = fields[1],
                 AuthSock = fields[2], SearchPath = fields[3], Args = args, Background = parts.Length == 5
             };
-            return r.Name == "ssh" || r.Name == "telnet" ? r : null;
+            return r.Name == "ssh" ? r : null;
         }
 
         /// <summary>True if the call opens an interactive shell. Otherwise it just runs in the calling window.</summary>
         public bool OpensShell()
         {
-            if (Name == "telnet") return Array.Exists(Args, a => a.Length > 0 && a[0] != '-');
             var c = SshCommandLine.Parse(Args);
             return !c.NoShell && c.Destination != null && (!c.HasCommand || c.ForceTty);
         }

@@ -27,16 +27,14 @@ namespace HolonTerm.Core
 
         public static Connection FromLocal(OpenRequest request) => new Connection(new List<OpenRequest> { request });
 
-        /// <summary>Builds the next hop from an ssh / telnet run on this connection's host.</summary>
+        /// <summary>Builds the next hop from an ssh run on this connection's host.</summary>
         public Connection Next(OpenRequest request) => new Connection(new List<OpenRequest>(hops) { request });
 
-        static bool CanInstall(OpenRequest hop) =>
-            hop.Name == "ssh" && !SshCommandLine.Parse(hop.Args).HasCommand;
+        static bool CanInstall(OpenRequest hop) => !SshCommandLine.Parse(hop.Args).HasCommand;
 
         public string Title => hops[0].Name + " " + string.Join(" > ", hops.Select(Destination));
 
-        static string Destination(OpenRequest hop) =>
-            (hop.Name == "ssh" ? SshCommandLine.Parse(hop.Args).Destination : string.Join(" ", hop.Args)) ?? "?";
+        static string Destination(OpenRequest hop) => SshCommandLine.Parse(hop.Args).Destination ?? "?";
 
         /// <summary>Arguments of the command run locally (without argv[0]).</summary>
         public List<string> Arguments()

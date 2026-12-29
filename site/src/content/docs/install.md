@@ -7,6 +7,16 @@ HolonTerm is in early development. Download the latest version from [GitHub Rele
 
 ## macOS
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask nakaken0629/tap/holonterm
+```
+
+Update later with `brew upgrade --cask holonterm`.
+
+Without Homebrew:
+
 1. Download [HolonTerm-0.1.0-macos.zip](https://github.com/nakaken0629/HolonTerm/releases/download/v0.1.0/HolonTerm-0.1.0-macos.zip). It runs on Apple silicon and Intel Macs.
 2. Open the zip and move HolonTerm to the Applications folder.
 3. Open HolonTerm.

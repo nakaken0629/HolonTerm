@@ -13,7 +13,7 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
    ```
 
 4. Install Docker and ImageMagick (`brew install imagemagick`).
-5. Create the public repository `homebrew-tap` under your account, for the cask.
+5. Create the public repository `homebrew-tap` under your account, for the cask (the current one is <https://github.com/nakaken0629/homebrew-tap>).
 
 ## Build the release
 
@@ -47,3 +47,4 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
    ```
 
 3. winget: submit the three files in `dist/winget/` to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) as `manifests/k/KenjiNakagaki/HolonTerm/<version>/`. On Windows, validate them first with `winget validate <folder>`. The first submission asks you to sign the Microsoft contributor agreement.
+4. Website: update the version and the download links on both Install pages (`site/src/content/docs/install.md` and `ja/install.md`).

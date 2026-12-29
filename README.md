@@ -14,7 +14,7 @@ The manual is at **[holonterm.com](https://holonterm.com)** (English and [Japane
 
 ## Status
 
-HolonTerm is in early development. Download it from [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest), or [build it yourself](docs/how-to/build.md).
+HolonTerm is in early development. On macOS, install it with `brew install --cask nakaken0629/tap/holonterm`. On Windows, download it from [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest). You can also [build it yourself](docs/how-to/build.md).
 
 Known limits:
 

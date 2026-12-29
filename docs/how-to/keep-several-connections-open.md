@@ -19,4 +19,6 @@
 
 4. Move between the connections with `Cmd+Option+Left` and `Cmd+Option+Right`.
 
-Exiting the local shell closes every window, including background connections.
+Alternatively, press `Cmd+T` for another local shell beside the first one, connect from there, and move between the two with `Cmd+Option+Left` and `Cmd+Option+Right`.
+
+Exiting a local shell closes its window and every connection opened from it, including background ones.

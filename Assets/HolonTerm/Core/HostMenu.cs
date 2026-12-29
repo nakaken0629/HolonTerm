@@ -133,7 +133,7 @@ namespace HolonTerm.Core
             if (entries.Count == 0)
                 screen.Append(typed == "" ? "    No hosts in ~/.ssh/config yet. Type user@host.\r\n"
                                           : "    Press Enter to connect to what you typed.\r\n");
-            screen.Append("\r\n  \x1b[90mUp/Down: choose   Enter: connect   Esc: clear, then quit\x1b[0m\r\n");
+            screen.Append("\r\n  \x1b[90mUp/Down: choose   Enter: connect   Esc: clear, then close\x1b[0m\r\n");
             if (message != "") screen.Append("  \x1b[33m").Append(Fit(message)).Append("\x1b[0m\r\n");
             screen.Append("\r\n  host> ").Append(Fit(typed)).Append("\x1b[?25h");
             Send(screen.ToString());

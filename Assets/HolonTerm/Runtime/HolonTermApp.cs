@@ -15,6 +15,7 @@ namespace HolonTerm
         const float Inside = 0.92f;   // camera distance from the window (times the sphere radius). Below 1 is inside the sphere
         const float BaseFov = 40;     // field of view that the spacing and lift are based on
         const float Lift = 0.25f;      // how high the camera rises while moving, to look down on the cable
+        const float RootGap = 3;       // sideways distance between root windows (times the sphere radius)
 
         /// <summary>In the order they were opened.</summary>
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
@@ -51,21 +52,61 @@ namespace HolonTerm
             cam.gameObject.AddComponent<PostFx>();
             space = new GameObject("Cyberspace").AddComponent<Cyberspace>();
 
-            var root = NewWindow();
             screenSize = new Vector2Int(UnityEngine.Screen.width, UnityEngine.Screen.height);
             grid = CurrentGrid();
             Input.imeCompositionMode = IMECompositionMode.On;
-            // Windows has no local shell to start from, so the first window is a list of servers
+            var root = OpenRoot(Vector2.zero);
+            root.Settle();
+            current = root;
+
+            if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
+        }
+
+        /// <summary>A window that does not come from a connection: a local shell, or the server menu.</summary>
+        TerminalWindow OpenRoot(Vector2 offset)
+        {
+            var root = NewWindow();
+            root.Root = root;
+            root.Offset = offset;
+            // Windows has no local shell to start from, so its root windows are lists of servers
             if (Platform.Windows || Array.IndexOf(Environment.GetCommandLineArgs(), "-holontermHostMenu") >= 0)
                 root.OpenHostMenu(NewHostMenu());
             else
                 root.OpenLocalShell(grid.x, grid.y, new ShellIntegration(Path.Combine(Application.persistentDataPath, "shell")));
             root.OpenRequested += OnOpenRequested;
-            root.Settle();
             windows.Add(root);
-            current = root;
+            return root;
+        }
 
-            if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
+        // Cmd+T (Ctrl+Shift+T on Windows): another root window, to the right of the others
+        bool HandleNewWindow(Event e)
+        {
+            if (e.type != EventType.KeyDown || e.keyCode != KeyCode.T || e.alt || !Platform.Shortcut(e)) return false;
+            float right = float.MinValue;
+            foreach (var w in windows)
+                if (w.Root == w && !w.Closing) right = Mathf.Max(right, w.Offset.x);
+            try
+            {
+                var root = OpenRoot(new Vector2(right == float.MinValue ? 0 : right + RootGap, 0));
+                current = root;
+                Fly(root, Appear(root));
+            }
+            catch (InvalidOperationException ex)
+            {
+                Debug.LogException(ex);
+            }
+            return true;
+        }
+
+        /// <summary>Where to go when a window closes: back where it came from, else the nearest root.</summary>
+        TerminalWindow NextAfter(TerminalWindow closed)
+        {
+            var next = OpenAncestor(closed);
+            if (next != null) return next;
+            foreach (var w in windows)
+                if (!w.Closing && (next == null || (w.Offset - closed.Offset).sqrMagnitude < (next.Offset - closed.Offset).sqrMagnitude))
+                    next = w;
+            return next;
         }
 
         HostMenu NewHostMenu()
@@ -115,6 +156,7 @@ namespace HolonTerm
             }
             var child = NewWindow();
             child.Level = parent.Level + 1;
+            child.Root = parent.Root;
             child.Offset = FreeOffset(parent, child.Level);
             child.Background = request.Background;
             child.Ancestor = parent;
@@ -200,13 +242,14 @@ namespace HolonTerm
                 // As soon as a window starts closing, reply to the wrapper and give focus back to the parent
                 if (w.Closing && replied.Add(w))
                 {
-                    if (w.Connection == null)
-                        windows.ForEach(child => { child.BeginClose(); child.Remove(); });
+                    // A root takes the connections opened from it along
+                    if (w.Root == w)
+                        windows.ForEach(o => { if (o != w && o.Root == w) { o.BeginClose(); o.Remove(); } });
                     else if (!w.Background && w.Parent != null && !w.Parent.Closing)
                         w.Parent.Send(OpenRequest.Response(w.RequestId, w.ExitCode.ToString()));
 
                     // If the viewed window closes, go back to where it came from. Others just disappear
-                    var next = OpenAncestor(w) ?? windows.Find(o => !o.Closing);
+                    var next = NextAfter(w);
                     if (w == current && next != null)
                     {
                         current = next;
@@ -276,10 +319,11 @@ namespace HolonTerm
         void HandleInput(Event e)
         {
             if (e.isMouse) Focused?.HandleMouse(e, cam);
-            else if (!HandleZoom(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
+            else if (!HandleZoom(e) && !HandleNewWindow(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
         }
 
-        // Cmd+Option (Ctrl+Alt on Windows) and arrows move without closing: up to the connection, down to the origin, left/right to a sibling
+        // Cmd+Option (Ctrl+Alt on Windows) and arrows move without closing: up to the connection, down to the origin,
+        // left/right to a sibling, which for a root is another root
         bool HandleSwitch(Event e)
         {
             if (e.type != EventType.KeyDown || !Platform.SwitchShortcut(e)) return false;
@@ -301,7 +345,6 @@ namespace HolonTerm
                 case KeyCode.LeftArrow:
                 case KeyCode.RightArrow:
                     var parent = OpenAncestor(from);
-                    if (parent == null) break;
                     var siblings = windows.FindAll(w => !w.Closing && OpenAncestor(w) == parent);
                     siblings.Sort((a, b) => a.Offset.x.CompareTo(b.Offset.x));
                     int i = siblings.IndexOf(from) + (e.keyCode == KeyCode.RightArrow ? 1 : -1);
@@ -336,7 +379,7 @@ namespace HolonTerm
 
         // For checking development builds: -holontermType <input> -holontermShot <png>
         // -holontermDrag <col,row,col,row> -holontermClick <col,row,count> (the selection is logged)
-        // -holontermKey <up|down|left|right> presses Cmd+Option and the arrow
+        // -holontermKey <up|down|left|right> presses Cmd+Option and the arrow, -holontermKey t presses Cmd+T
         // -holontermScroll <lines> -holontermZoom <factor> -holontermSize <WxH> -holontermCompose <composition text>
         // Runs them in the given order, 3 seconds apart, then quits
         IEnumerator DebugCapture()
@@ -362,7 +405,10 @@ namespace HolonTerm
                     case "-holontermZoom": SetZoom(float.Parse(value)); break;
                     case "-holontermCompose": debugComposition = value; break;
                     case "-holontermKey":
-                        HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows, alt = true,
+                        if (value == "t")
+                            HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows,
+                                shift = Platform.Windows, keyCode = KeyCode.T });
+                        else HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows, alt = true,
                             keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), value + "Arrow", true) });
                         break;
                     case "-holontermDrag":

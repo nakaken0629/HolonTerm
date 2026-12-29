@@ -95,6 +95,8 @@ namespace HolonTerm
         /// <summary>Number of the request the calling wrapper is waiting on.</summary>
         public string RequestId { get; private set; }
         public TerminalWindow Parent { get; private set; }
+        /// <summary>The window without an origin that this one's chain of connections started from, or itself.</summary>
+        public TerminalWindow Root { get; set; }
         /// <summary>Opened without the origin waiting (ssh ... &amp;). No reply is sent on close.</summary>
         public bool Background { get; set; }
         /// <summary>Where moving back goes. Reassigned one step back when the origin closes.</summary>

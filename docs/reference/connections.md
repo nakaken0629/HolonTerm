@@ -18,6 +18,10 @@ Other commands, including `telnet`, run in the current window.
 
 On Windows there is no local shell: connections start from the [server menu](server-menu.md). `ssh` typed on a connected server opens a new window as described here.
 
+## Root windows
+
+The first window and those opened with `Cmd+T` are root windows. Exiting the shell of a root window closes it and every connection opened from it. HolonTerm quits when the last window closes.
+
 ## While connected
 
 A window that is waiting for a connection opened from it is read only: you can scroll, select and copy, but not type, paste or close it.

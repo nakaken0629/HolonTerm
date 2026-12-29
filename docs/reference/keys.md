@@ -5,6 +5,7 @@ Keys are written for macOS. On Windows:
 | macOS | Windows |
 |---|---|
 | `Cmd+Option+arrows` | `Ctrl+Alt+arrows` |
+| `Cmd+T` | `Ctrl+Shift+T` |
 | `Cmd+C`, `Cmd+V`, `Cmd+W` | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+Shift+W` |
 | `Cmd+Up` / `Down` | `Ctrl+Shift+Up` / `Down` |
 | `Cmd++`, `Cmd+-`, `Cmd+0` | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
@@ -15,7 +16,8 @@ Keys are written for macOS. On Windows:
 |---|---|
 | `Cmd+Option+Up` | Go to a connection opened from this window: the one it is waiting for, else the last viewed, else the newest |
 | `Cmd+Option+Down` | Go back to the window this one was opened from |
-| `Cmd+Option+Left` / `Right` | Go to another connection opened from the same window |
+| `Cmd+T` | Open a new root window: a local shell, or the server menu on Windows. It is placed to the right |
+| `Cmd+Option+Left` / `Right` | Go to another connection opened from the same window. On a root window, go to another root window |
 | `Cmd+W` | Force a connection window to close (not the local shell, and not a read-only window) |
 
 ## Scrolling

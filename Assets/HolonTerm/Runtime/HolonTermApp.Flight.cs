@@ -75,6 +75,22 @@ namespace HolonTerm
             flight = null;
         }
 
+        // A new root window: move there while its sphere appears and the window opens inside
+        IEnumerator Appear(TerminalWindow to)
+        {
+            float startRise = rise;
+            var start = viewPoint;
+            to.Revealed = true;
+            yield return Timeline(Mathf.Max(SphereTime, VisitTime), time =>
+            {
+                float move = Ease(time, VisitTime);
+                to.SphereAmount = Ease(time, SphereTime);
+                viewPoint = Vector3.Lerp(start, to.Center, move);
+                rise = Mathf.Max(Mathf.Lerp(startRise, 0, move), Mathf.Sin(Mathf.PI * move));
+            });
+            flight = null;
+        }
+
         // Move to a neighboring window without closing anything. The cables are shown on the way
         IEnumerator Visit(TerminalWindow to)
         {

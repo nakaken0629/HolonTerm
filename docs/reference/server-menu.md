@@ -15,7 +15,7 @@ On Windows the first window is a menu of servers, because there is no local shel
 | Any text | Narrow the list to entries containing it |
 | `Enter` | Connect to the chosen entry, or to the typed text if nothing matches or it contains a space |
 | `Backspace` | Delete a character |
-| `Esc` | Clear the typed text; with nothing typed, quit |
+| `Esc` | Clear the typed text; with nothing typed, close the window. Closing the last window quits |
 
 Typed text with a space is used as `ssh` arguments, for example `-p 2222 me@host`. Quoting is not interpreted.
 

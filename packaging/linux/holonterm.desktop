@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HolonTerm
+Comment=Cyberpunk terminal whose ssh sessions float in cyberspace
+Exec=holonterm
+Icon=holonterm
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;ssh;
+StartupWMClass=HolonTerm

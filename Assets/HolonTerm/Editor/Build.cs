@@ -21,6 +21,11 @@ namespace HolonTerm.EditorTools
 
         public static void WindowsDevelopment() => Run(BuildTarget.StandaloneWindows64, "Build/windows/HolonTerm.exe", BuildOptions.Development);
 
+        [MenuItem("HolonTerm/Build Linux")]
+        public static void Linux() => Run(BuildTarget.StandaloneLinux64, "Build/linux/HolonTerm", BuildOptions.None);
+
+        public static void LinuxDevelopment() => Run(BuildTarget.StandaloneLinux64, "Build/linux/HolonTerm", BuildOptions.Development);
+
         // The default icon, from which Unity makes the sizes for every platform. Drawn in art/icon.svg
         static void SetIcon()
         {

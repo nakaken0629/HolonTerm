@@ -27,7 +27,7 @@ namespace HolonTerm.Core
         public static IPty StartLoginShell(int cols, int rows, ShellIntegration integration = null)
         {
             var shell = Environment.GetEnvironmentVariable("SHELL");
-            if (string.IsNullOrEmpty(shell)) shell = "/bin/zsh";
+            if (string.IsNullOrEmpty(shell)) shell = IsMac ? "/bin/zsh" : "/bin/bash";
             var env = BaseEnvironment();
             integration?.Apply(env);
 
@@ -45,9 +45,13 @@ namespace HolonTerm.Core
             env["COLORTERM"] = "truecolor";
             env["TERM_PROGRAM"] = "holonterm";
             // There is no LANG when launched from Finder, which garbles non-ASCII text
-            if (!env.ContainsKey("LANG")) env["LANG"] = "ja_JP.UTF-8";
+            // C.UTF-8 exists on every Linux distribution, a language locale may not
+            if (!env.ContainsKey("LANG")) env["LANG"] = IsMac ? "ja_JP.UTF-8" : "C.UTF-8";
             return env;
         }
+
+        // Mono reports macOS and Linux alike as Unix
+        static bool IsMac => System.IO.File.Exists("/System/Library/CoreServices/SystemVersion.plist");
 
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
 

@@ -3,15 +3,15 @@ title: Keys and mouse
 description: Keyboard shortcuts and mouse operations.
 ---
 
-Keys are written for macOS. On Windows:
+Keys are written for macOS. On Windows and Linux:
 
-| macOS | Windows |
-|---|---|
-| `Cmd+Option+arrows` | `Ctrl+Alt+arrows` |
-| `Cmd+T` | `Ctrl+Shift+T` |
-| `Cmd+C`, `Cmd+V`, `Cmd+W` | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+Shift+W` |
-| `Cmd+Up` / `Down` | `Ctrl+Shift+Up` / `Down` |
-| `Cmd++`, `Cmd+-`, `Cmd+0` | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
+| macOS | Windows | Linux |
+|---|---|---|
+| `Cmd+Option+arrows` | `Ctrl+Alt+arrows` | `Alt+Shift+arrows` |
+| `Cmd+T` | `Ctrl+Shift+T` | `Ctrl+Shift+T` |
+| `Cmd+C`, `Cmd+V`, `Cmd+W` | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+Shift+W` | `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+Shift+W` |
+| `Cmd+Up` / `Down` | `Ctrl+Shift+Up` / `Down` | `Ctrl+Shift+Up` / `Down` |
+| `Cmd++`, `Cmd+-`, `Cmd+0` | `Ctrl++`, `Ctrl+-`, `Ctrl+0` | `Ctrl++`, `Ctrl+-`, `Ctrl+0` |
 
 ## Windows
 

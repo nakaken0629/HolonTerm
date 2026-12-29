@@ -78,7 +78,7 @@ namespace HolonTerm
             return root;
         }
 
-        // Cmd+T (Ctrl+Shift+T on Windows): another root window, to the right of the others
+        // Cmd+T (Ctrl+Shift+T on Windows and Linux): another root window, to the right of the others
         bool HandleNewWindow(Event e)
         {
             if (e.type != EventType.KeyDown || e.keyCode != KeyCode.T || e.alt || !Platform.Shortcut(e)) return false;
@@ -322,7 +322,7 @@ namespace HolonTerm
             else if (!HandleZoom(e) && !HandleNewWindow(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
         }
 
-        // Cmd+Option (Ctrl+Alt on Windows) and arrows move without closing: up to the connection, down to the origin,
+        // Cmd+Option (Ctrl+Alt on Windows, Alt+Shift on Linux) and arrows move without closing: up to the connection, down to the origin,
         // left/right to a sibling, which for a root is another root
         bool HandleSwitch(Event e)
         {
@@ -406,9 +406,10 @@ namespace HolonTerm
                     case "-holontermCompose": debugComposition = value; break;
                     case "-holontermKey":
                         if (value == "t")
-                            HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows,
-                                shift = Platform.Windows, keyCode = KeyCode.T });
-                        else HandleInput(new Event { type = EventType.KeyDown, command = !Platform.Windows, control = Platform.Windows, alt = true,
+                            HandleInput(new Event { type = EventType.KeyDown, command = Platform.Mac, control = !Platform.Mac,
+                                shift = !Platform.Mac, keyCode = KeyCode.T });
+                        else HandleInput(new Event { type = EventType.KeyDown, command = Platform.Mac, control = Platform.Windows, alt = true,
+                            shift = !Platform.Mac && !Platform.Windows,
                             keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), value + "Arrow", true) });
                         break;
                     case "-holontermDrag":

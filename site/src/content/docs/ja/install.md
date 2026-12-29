@@ -27,6 +27,24 @@ Homebrew を使わない場合:
 2. 実行します。インストーラーはコード署名をしていないため、「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」を選んでから「実行」を選びます。
 3. スタートメニューから HolonTerm を起動します。
 
+## Linux
+
+64 ビットの Intel / AMD マシン向けのパッケージを、バージョン 0.2.0 から提供します。お使いのディストリビューション向けのファイルを [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest) からダウンロードし、保存したフォルダでインストールします。
+
+Ubuntu 22.04 以降:
+
+```sh
+sudo apt install ./holonterm_*_amd64.deb
+```
+
+Fedora、Red Hat Enterprise Linux 10 とその互換ディストリビューション:
+
+```sh
+sudo dnf install ./holonterm-*.x86_64.rpm
+```
+
+アプリケーションのメニューから HolonTerm を起動するか、`holonterm` を実行します。アップデートは、新しいファイルを同じ手順でインストールします。削除するには `sudo apt remove holonterm` または `sudo dnf remove holonterm` を実行します。
+
 [ソースコードからビルド](https://github.com/nakaken0629/HolonTerm/blob/main/docs/how-to/build.md)することもできます（英語）。
 
 ## 動作環境
@@ -35,3 +53,4 @@ Homebrew を使わない場合:
 |---|---|
 | macOS | 12 以降 |
 | Windows | 10 バージョン 1809 以降。Windows に含まれる OpenSSH クライアントが必要 |
+| Linux | グラフィカルなデスクトップ、OpenGL、glibc 2.35 以降がある x86-64。Red Hat Enterprise Linux 9 は glibc が古いため非対応 |

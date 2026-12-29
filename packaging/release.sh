@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the files of a release into dist/. Nothing is published.
 #
-#   packaging/release.sh             signed and notarized macOS app, Windows installer, package manifests
+#   packaging/release.sh             signed and notarized macOS app, Windows installer, Linux packages, package manifests
 #   packaging/release.sh --unsigned  the same without an Apple Developer ID, for trying the script only
 #
 # Requires Unity, Docker, ImageMagick, and for signing a "Developer ID Application" certificate
@@ -28,7 +28,7 @@ fi
 docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
 command -v magick >/dev/null || { echo "ImageMagick is not installed" >&2; exit 1; }
 
-rm -rf "$DIST" Build/windows Build/HolonTerm.app
+rm -rf "$DIST" Build/windows Build/linux Build/HolonTerm.app
 mkdir -p "$DIST"
 
 build() { # <unity build target> <method>
@@ -38,6 +38,7 @@ build() { # <unity build target> <method>
 }
 build OSXUniversal Mac
 build Win64 Windows
+build Linux64 Linux
 
 # macOS: sign inside out, notarize, staple, zip
 APP=Build/HolonTerm.app
@@ -65,6 +66,9 @@ docker run --rm --platform linux/amd64 -v "$STAGE:/work" amake/innosetup "/DAppV
 SETUP=HolonTerm-$VERSION-windows-x64-setup.exe
 mv "$STAGE/out/$SETUP" "$DIST/"
 rm -rf "$STAGE"
+
+# Linux: .deb and .rpm
+packaging/linux/package.sh "$DIST"
 
 # Package manager files, filled in with the version and checksums
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }

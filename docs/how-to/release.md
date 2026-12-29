@@ -24,12 +24,13 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
    packaging/release.sh
    ```
 
-   `dist/` now holds the macOS zip, the Windows installer, the cask and the winget manifests. To try the script without a certificate, add `--unsigned`; never publish that output.
+   `dist/` now holds the macOS zip, the Windows installer, the Linux `.deb` and `.rpm`, the cask and the winget manifests. To try the script without a certificate, add `--unsigned`; never publish that output.
 
 ## Check it
 
 - Unzip the macOS app on another Mac, or after downloading it with a browser, and open it.
 - Run the installer on Windows, start HolonTerm from the Start menu, connect to a server, and uninstall it.
+- Install the `.deb` on Ubuntu and the `.rpm` on Fedora or a Red Hat Enterprise Linux 10 compatible system, start HolonTerm from the applications menu, connect to a server, and remove it.
 
 ## Publish
 
@@ -37,7 +38,7 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
 
    ```sh
    v=$(cat VERSION)
-   gh release create "v$v" dist/HolonTerm-$v-macos.zip dist/HolonTerm-$v-windows-x64-setup.exe --title "HolonTerm $v" --target "$(git rev-parse HEAD)" --generate-notes
+   gh release create "v$v" dist/HolonTerm-$v-macos.zip dist/HolonTerm-$v-windows-x64-setup.exe dist/holonterm_$v-1_amd64.deb dist/holonterm-$v-1.x86_64.rpm --title "HolonTerm $v" --target "$(git rev-parse HEAD)" --generate-notes
    ```
 
    Read the notes on the release page. Add download and upgrade instructions above the list.

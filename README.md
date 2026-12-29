@@ -1,6 +1,6 @@
 # HolonTerm
 
-A cyberpunk terminal for macOS and Windows in which terminal windows float in cyberspace. Built with Unity.
+A cyberpunk terminal for macOS, Windows and Linux in which terminal windows float in cyberspace. Built with Unity.
 
 ![Two connections, each inside its own sphere and joined by cables carrying data](docs/images/connections.jpg)
 
@@ -14,12 +14,13 @@ The manual is at **[holonterm.com](https://holonterm.com)** (English and [Japane
 
 ## Status
 
-HolonTerm is in early development. On macOS, install it with `brew install --cask nakaken0629/tap/holonterm`. On Windows, download it from [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest). You can also [build it yourself](docs/how-to/build.md).
+HolonTerm is in early development. On macOS, install it with `brew install --cask nakaken0629/tap/holonterm`. On Windows, download it from [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest). Linux packages (`.deb` and `.rpm`) come with releases from 0.2.0. You can also [build it yourself](docs/how-to/build.md).
 
 Known limits:
 
 - Only ssh connections open new windows. telnet is out of scope.
 - On Windows, typing, mouse operation, input methods and password prompts have had little testing.
+- On Linux, the app has been tried only on Debian 13 and Fedora 45 with Xfce, in virtual machines. Input methods, sound and the applications menu entry have not been verified.
 - To open windows for further connections, HolonTerm loads shell functions on the servers you connect to. See [how it works](docs/explanation/how-new-windows-open.md).
 
 ## Developer documentation

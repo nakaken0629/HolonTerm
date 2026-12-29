@@ -3,15 +3,15 @@ title: キーとマウス
 description: キーボードショートカットとマウス操作。
 ---
 
-以下のキーは macOS のものです。Windows では次のように読み替えます。
+以下のキーは macOS のものです。Windows と Linux では次のように読み替えます。
 
-| macOS | Windows |
-|---|---|
-| `Cmd+Option+矢印` | `Ctrl+Alt+矢印` |
-| `Cmd+T` | `Ctrl+Shift+T` |
-| `Cmd+C`、`Cmd+V`、`Cmd+W` | `Ctrl+Shift+C`、`Ctrl+Shift+V`、`Ctrl+Shift+W` |
-| `Cmd+↑` / `↓` | `Ctrl+Shift+↑` / `↓` |
-| `Cmd++`、`Cmd+-`、`Cmd+0` | `Ctrl++`、`Ctrl+-`、`Ctrl+0` |
+| macOS | Windows | Linux |
+|---|---|---|
+| `Cmd+Option+矢印` | `Ctrl+Alt+矢印` | `Alt+Shift+矢印` |
+| `Cmd+T` | `Ctrl+Shift+T` | `Ctrl+Shift+T` |
+| `Cmd+C`、`Cmd+V`、`Cmd+W` | `Ctrl+Shift+C`、`Ctrl+Shift+V`、`Ctrl+Shift+W` | `Ctrl+Shift+C`、`Ctrl+Shift+V`、`Ctrl+Shift+W` |
+| `Cmd+↑` / `↓` | `Ctrl+Shift+↑` / `↓` | `Ctrl+Shift+↑` / `↓` |
+| `Cmd++`、`Cmd+-`、`Cmd+0` | `Ctrl++`、`Ctrl+-`、`Ctrl+0` | `Ctrl++`、`Ctrl+-`、`Ctrl+0` |
 
 ## ウィンドウ
 

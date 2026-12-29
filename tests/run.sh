@@ -15,8 +15,14 @@ if [ -x "$SCRIPTING/MonoBleedingEdge/bin/mono" ]; then
     -r:"$API/mscorlib.dll" -r:"$API/System.dll" -r:"$API/System.Core.dll" -out:"$OUT/tests.exe" $SOURCES
 else
   MONO=mono
-  csc -nologo -out:"$OUT/tests.exe" $SOURCES
+  CSC=$(command -v csc || echo mcs) # distribution packages of Mono may only have mcs
+  "$CSC" -nologo -out:"$OUT/tests.exe" $SOURCES
 fi
 
-cp Assets/Plugins/macOS/libholonpty.dylib "$OUT/"
-DYLD_LIBRARY_PATH="$OUT" "$MONO" "$OUT/tests.exe"
+if [ "$(uname)" = Darwin ]; then
+  cp Assets/Plugins/macOS/libholonpty.dylib "$OUT/"
+  DYLD_LIBRARY_PATH="$OUT" "$MONO" "$OUT/tests.exe"
+else
+  cp Assets/Plugins/Linux/x86_64/libholonpty.so "$OUT/"
+  LD_LIBRARY_PATH="$OUT" "$MONO" "$OUT/tests.exe"
+fi

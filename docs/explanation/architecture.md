@@ -15,7 +15,7 @@ telnet. Only ssh connections open new windows; `telnet` runs in the current wind
 
 | Layer | Role | Approach |
 |---|---|---|
-| Session | Input and output of the shell | macOS: a small native C plugin opens a PTY. Windows: the pseudo console (ConPTY), called from C# |
+| Session | Input and output of the shell | macOS and Linux: a small native C plugin opens a PTY. Windows: the pseudo console (ConPTY), called from C# |
 | Emulator | VT/xterm escape sequences and the screen buffer | Written for this project in `Assets/HolonTerm/Core`, independent of Unity so that it can be unit tested |
 | Renderer | Drawing text | Meshes textured by a dynamic OS font, with wide-character support |
 | Window | Panels in 3D space, focus and the parent-child tree | Each connection remembers the window it was opened from |
@@ -37,4 +37,5 @@ Implemented: local shell, effects, windows for ssh, Japanese input, copy and pas
 
 Not yet done:
 
+- On Linux, nothing has been verified on physical hardware, on Ubuntu, or on a desktop other than Xfce. Input methods, sound and the applications menu entry have not been verified.
 - On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand.

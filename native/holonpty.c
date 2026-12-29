@@ -1,4 +1,4 @@
-// Minimal PTY plugin for HolonTerm (macOS)
+// Minimal PTY plugin for HolonTerm (macOS and Linux)
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -6,7 +6,11 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
 #include <util.h>
+#else
+#include <pty.h>
+#endif
 
 // Returns the master fd, or -1 on failure. After fork the child calls only async-signal-safe functions
 int holonpty_spawn(const char *path, char *const argv[], char *const envp[],
@@ -22,7 +26,7 @@ int holonpty_spawn(const char *path, char *const argv[], char *const envp[],
         sigemptyset(&empty);
         sigprocmask(SIG_SETMASK, &empty, NULL);
         for (int fd = 3; fd < maxfd; fd++) close(fd);
-        if (cwd) chdir(cwd);
+        if (cwd && chdir(cwd) != 0) { /* the shell starts in the current directory */ }
         execve(path, argv, envp);
         _exit(127);
     }

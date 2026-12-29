@@ -1,0 +1,47 @@
+# The .deb and .rpm packages. packaging/linux/package.sh runs nfpm on a folder laid out as the paths below
+name: holonterm
+arch: amd64
+version: ${VERSION}
+release: 1
+section: utils
+maintainer: Kenji Nakagaki <https://github.com/nakaken0629>
+vendor: Kenji Nakagaki
+homepage: https://holonterm.com
+license: MIT
+description: Cyberpunk terminal whose ssh sessions float in cyberspace
+contents:
+  - src: ./app/
+    dst: /opt/holonterm
+    type: tree
+  - src: /opt/holonterm/HolonTerm
+    dst: /usr/bin/holonterm
+    type: symlink
+  - src: ./holonterm.desktop
+    dst: /usr/share/applications/holonterm.desktop
+  - src: ./icons/
+    dst: /usr/share/icons/hicolor
+    type: tree
+  - src: ./LICENSE
+    dst: /usr/share/doc/holonterm/LICENSE
+overrides:
+  deb:
+    depends:
+      # Unity 6000.4's player needs glibc 2.35, which rules out Red Hat Enterprise Linux 9 and its rebuilds
+      - libc6 (>= 2.35)
+      - openssh-client
+      - libgl1
+      - libx11-6
+      - libxcursor1
+      - libxrandr2
+      - libxi6
+      - fonts-dejavu-core
+  rpm:
+    depends:
+      - glibc >= 2.35
+      - openssh-clients
+      - libglvnd-glx
+      - libX11
+      - libXcursor
+      - libXrandr
+      - libXi
+      - dejavu-sans-mono-fonts

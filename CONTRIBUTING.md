@@ -1,5 +1,12 @@
 # Contributing to HolonTerm
 
+> **Simple inside. Stunning outside.**
+
+Use this to judge a change:
+
+- **Simple inside:** keep features few and the code plain. A new feature needs a strong reason.
+- **Stunning outside:** visual effects are part of the product, not decoration. Make them look good, but never at the cost of readable text.
+
 Bug reports, ideas and pull requests are welcome.
 
 ## Reporting a bug

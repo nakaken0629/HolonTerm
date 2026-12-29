@@ -1,5 +1,9 @@
 # CLAUDE.md
 
+## Concept
+
+Simple inside. Stunning outside. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to apply it to a change.
+
 ## Language
 
 - Write all deliverables in English. This includes source code, comments, identifiers, UI text, test names, commit messages and documentation.

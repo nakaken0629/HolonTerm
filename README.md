@@ -32,6 +32,7 @@ Known limits:
 - [Build HolonTerm](docs/how-to/build.md)
 - [Use HolonTerm on Windows](docs/how-to/use-holonterm-on-windows.md)
 - [Run the tests](docs/how-to/run-the-tests.md)
+- [Publish a release](docs/how-to/release.md)
 - [Keep several connections open](docs/how-to/keep-several-connections-open.md)
 - [Connect without opening a new window](docs/how-to/connect-without-a-new-window.md)
 - [Use the ssh test servers](docs/how-to/use-the-ssh-test-servers.md)

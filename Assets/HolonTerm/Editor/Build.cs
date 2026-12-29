@@ -45,11 +45,15 @@ namespace HolonTerm.EditorTools
             PlayerSettings.companyName = "Kenji Nakagaki";
             PlayerSettings.productName = "HolonTerm";
             SetIcon();
+            PlayerSettings.bundleVersion = File.ReadAllText("VERSION").Trim();
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.holonterm.HolonTerm");
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1440;
             PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.resizableWindow = true;
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64ARM64;
+#endif
 
             var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, output,
                 target, options);

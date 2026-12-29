@@ -14,7 +14,7 @@ The manual is at **[holonterm.com](https://holonterm.com)** (English and [Japane
 
 ## Status
 
-HolonTerm is in early development. There are no prebuilt downloads yet, so you [build it yourself](docs/how-to/build.md).
+HolonTerm is in early development. Download it from [GitHub Releases](https://github.com/nakaken0629/HolonTerm/releases/latest), or [build it yourself](docs/how-to/build.md).
 
 Known limits:
 

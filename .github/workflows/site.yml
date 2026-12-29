@@ -1,14 +1,10 @@
 name: Site
 
-# Publishes the manual in site/ to https://holonterm.com
+# Publishes the manual in site/ to https://holonterm.com when a release is published,
+# so that it never describes features that are not released yet
 on:
-  push:
-    branches: [main]
-    paths:
-      - site/**
-      - docs/images/**
-      - art/icon.svg
-      - .github/workflows/site.yml
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:

@@ -15,4 +15,12 @@ English pages are in `site/src/content/docs/`, Japanese pages in `site/src/conte
 
 ## Publishing
 
-A push to `main` that changes the site publishes it with GitHub Actions (`.github/workflows/site.yml`).
+Publishing a GitHub release publishes the website as it is at the release's tag, with GitHub Actions (`.github/workflows/site.yml`). Merging into `main` publishes nothing, so update the manual on the same branch as the feature it describes.
+
+To publish without a release, such as to correct a mistake, run the workflow by hand:
+
+```sh
+gh workflow run site.yml --ref main
+```
+
+This publishes everything on `main`, including pages about features that are not released yet.

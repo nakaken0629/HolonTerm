@@ -17,7 +17,7 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
 
 ## Build the release
 
-1. Set the version number in `VERSION` and commit it.
+1. Set the version number in `VERSION`, and the version and download links on both Install pages (`site/src/content/docs/install.md` and `ja/install.md`), through a pull request. Then switch to the updated `main`.
 2. Close Unity and HolonTerm, then run:
 
    ```sh
@@ -33,12 +33,14 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
 
 ## Publish
 
-1. Create the GitHub release:
+1. Create the GitHub release. Publishing it also [publishes the website](work-on-the-website.md#publishing). Its changelog is the [release notes GitHub generates](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes) from the merged pull requests, grouped by label as set in `.github/release.yml`:
 
    ```sh
    v=$(cat VERSION)
-   gh release create "v$v" dist/HolonTerm-$v-macos.zip dist/HolonTerm-$v-windows-x64-setup.exe --title "HolonTerm $v" --generate-notes
+   gh release create "v$v" dist/HolonTerm-$v-macos.zip dist/HolonTerm-$v-windows-x64-setup.exe --title "HolonTerm $v" --target "$(git rev-parse HEAD)" --generate-notes
    ```
+
+   Read the notes on the release page. Add download and upgrade instructions above the list.
 
 2. Homebrew: copy `dist/homebrew/holonterm.rb` to `Casks/holonterm.rb` in `homebrew-tap`, commit and push. Then check:
 
@@ -47,4 +49,3 @@ For maintainers. Releases are built on a Mac, as described in [Build HolonTerm](
    ```
 
 3. winget: submit the three files in `dist/winget/` to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) as `manifests/k/KenjiNakagaki/HolonTerm/<version>/`. On Windows, validate them first with `winget validate <folder>`. The first submission asks you to sign the Microsoft contributor agreement.
-4. Website: update the version and the download links on both Install pages (`site/src/content/docs/install.md` and `ja/install.md`).

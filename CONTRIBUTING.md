@@ -17,10 +17,19 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Making a change
 
-1. [Build the app](docs/how-to/build.md) and [run the tests](docs/how-to/run-the-tests.md).
-2. Keep logic that does not need Unity in `Assets/HolonTerm/Core`, and cover it with tests in `tests/CoreTests.cs`.
-3. If behavior changes, update the affected documents in the same pull request: developer documents in `docs/`, and both languages of the manual in `site/`.
-4. Say in the pull request what you verified by hand and on which OS.
+HolonTerm uses a simplified [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): `main` is the only long-lived branch, and merging does not wait for automated test checks.
+
+1. Before implementing a feature or fixing a bug, open an issue for it.
+2. Create a branch from `main`, named after the issue, such as `12-tab-completion`.
+3. [Build the app](docs/how-to/build.md) and make the change. Keep logic that does not need Unity in `Assets/HolonTerm/Core`, and cover it with tests in `tests/CoreTests.cs`.
+4. [Run the tests](docs/how-to/run-the-tests.md) on your machine.
+5. If behavior changes, update the affected documents on the same branch: developer documents in `docs/`, and both languages of the manual in `site/`.
+6. Open a pull request into `main`:
+   - Write the title as the line that should appear in the release notes.
+   - Link the issue with `Closes #12`.
+   - Label it `enhancement`, `bug` or `documentation`.
+   - Say what you verified by hand and on which OS.
+7. Merge it and delete the branch.
 
 ## Conventions
 

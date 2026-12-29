@@ -1,0 +1,22 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Mono
+        run: brew install mono
+      - name: Build the PTY plugin
+        run: native/build.sh
+      - name: Run the tests
+        run: tests/run.sh

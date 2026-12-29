@@ -1,8 +1,27 @@
 # HolonTerm
 
-A cyberpunk terminal for macOS and Windows in which terminal windows float in cyberspace. Built with Unity and still in development.
+A cyberpunk terminal for macOS and Windows in which terminal windows float in cyberspace. Built with Unity.
+
+![Two connections, each inside its own sphere and joined by cables carrying data](docs/images/connections.jpg)
 
 Running `ssh` or `telnet` in a HolonTerm shell opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.
+
+![A terminal window floating in cyberspace, with two connections behind it](docs/images/terminal.jpg)
+
+## Status
+
+HolonTerm is in early development. There are no prebuilt downloads yet, so you [build it yourself](docs/how-to/build.md).
+
+| | macOS | Windows 10 (1809) or later |
+|---|---|---|
+| First window | Your local shell (zsh or bash) | A menu of servers |
+| ssh | System `ssh` | The OpenSSH client included in Windows |
+
+Known limits:
+
+- telnet has not been tested.
+- On Windows, typing, mouse operation, input methods and password prompts have had little testing.
+- To open windows for further connections, HolonTerm loads shell functions on the servers you connect to. See [how it works](docs/explanation/how-new-windows-open.md) and [how to connect without it](docs/how-to/connect-without-a-new-window.md).
 
 ## Documentation
 
@@ -25,3 +44,11 @@ Running `ssh` or `telnet` in a HolonTerm shell opens the connection in a new win
 **Explanation** (understand the design)
 - [Architecture](docs/explanation/architecture.md)
 - [How new windows are opened](docs/explanation/how-new-windows-open.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

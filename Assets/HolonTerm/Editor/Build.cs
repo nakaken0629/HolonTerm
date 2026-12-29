@@ -27,7 +27,9 @@ namespace HolonTerm.EditorTools
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
                 EditorSceneManager.SaveScene(scene, ScenePath);
             }
+            PlayerSettings.companyName = "Kenji Nakagaki";
             PlayerSettings.productName = "HolonTerm";
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "com.holonterm.HolonTerm");
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1440;
             PlayerSettings.defaultScreenHeight = 900;

@@ -208,6 +208,7 @@ static class CoreTests
         Menu();
         Selections();
         Requests();
+        SettingsFile();
         PtyRoundTrip();
         Wrapper("/bin/zsh");
         Wrapper("/bin/bash");
@@ -527,6 +528,34 @@ static class CoreTests
             Check("hop " + i + " resumes", true, parent.Wait(() => parent.Screen.Contains("code=" + i)));
         }
         foreach (var s in sessions) s.Dispose();
+    }
+
+    static void SettingsFile()
+    {
+        var home = Path.Combine(Path.GetTempPath(), "holonterm-settings-" + Guid.NewGuid());
+        var path = Settings.PathFor(false, home, null, null);
+        Check("settings path", Path.Combine(home, ".config", "holonterm", "settings"), path);
+        Check("settings path XDG", Path.Combine("/xdg", "holonterm", "settings"), Settings.PathFor(false, home, null, "/xdg"));
+        Check("settings path relative XDG", path, Settings.PathFor(false, home, null, "xdg"));
+        Check("settings path Windows", Path.Combine("data", "HolonTerm", "settings"), Settings.PathFor(true, home, "data", null));
+
+        Check("settings missing file", 1f, Settings.Load(path).FontScale);
+        new Settings { FontScale = 1.21f, FullScreen = true }.Save(path);
+        Check("settings file", "font_scale = 1.21\nwindow_mode = fullscreen\n", File.ReadAllText(path));
+        Check("settings scale", 1.21f, Settings.Load(path).FontScale);
+        Check("settings full screen", true, Settings.Load(path).FullScreen);
+        new Settings().Save(path);
+        Check("settings window", false, Settings.Load(path).FullScreen);
+
+        File.WriteAllText(path, "# comment\n\nfont_scale=2\r\nunknown = 1\nwindow_mode = maximized\n");
+        Check("settings hand edited", 2f, Settings.Load(path).FontScale);
+        Check("settings invalid mode", false, Settings.Load(path).FullScreen);
+        foreach (var value in new[] { "9", "0", "NaN", "big", "1,5", "" })
+        {
+            File.WriteAllText(path, "font_scale = " + value);
+            Check("settings invalid scale " + value, 1f, Settings.Load(path).FontScale);
+        }
+        Directory.Delete(home, true);
     }
 
     static void PtyRoundTrip()

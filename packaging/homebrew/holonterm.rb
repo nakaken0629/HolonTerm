@@ -12,6 +12,7 @@ cask "holonterm" do
   app "HolonTerm.app"
 
   zap trash: [
+    "~/.config/holonterm",
     "~/Library/Application Support/Kenji Nakagaki/HolonTerm",
     "~/Library/Preferences/com.holonterm.HolonTerm.plist",
   ]

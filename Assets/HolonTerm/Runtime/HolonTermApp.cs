@@ -21,6 +21,7 @@ namespace HolonTerm
         readonly List<TerminalWindow> windows = new List<TerminalWindow>();
         Vector2Int grid;
         float zoom = 1;           // text scale, changed with Cmd +/-
+        string settingsPath;      // null when settings are neither read nor saved
         Vector2Int screenSize;
         float resizeAt = -1;
         string composition = "";
@@ -52,6 +53,7 @@ namespace HolonTerm
             cam.gameObject.AddComponent<PostFx>();
             space = new GameObject("Cyberspace").AddComponent<Cyberspace>();
 
+            LoadSettings(); // before the grid, which depends on the text size
             screenSize = new Vector2Int(UnityEngine.Screen.width, UnityEngine.Screen.height);
             grid = CurrentGrid();
             Input.imeCompositionMode = IMECompositionMode.On;
@@ -60,6 +62,53 @@ namespace HolonTerm
             current = root;
 
             if (Debug.isDebugBuild) StartCoroutine(DebugCapture());
+        }
+
+        void LoadSettings()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-holontermSettings");
+            if (i >= 0 && i + 1 < args.Length) settingsPath = args[i + 1];
+            // Automatic captures neither depend on the user's settings nor change them
+            else if (!Application.isEditor && Array.IndexOf(args, "-holontermShot") < 0)
+                settingsPath = Settings.PathFor(Platform.Windows,
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    Platform.Mac ? null : Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"));
+            if (settingsPath == null) return;
+
+            var settings = Settings.Load(settingsPath);
+            zoom = settings.FontScale;
+            // Unity also remembers the mode of the last run. The settings file wins
+            if (settings.FullScreen == UnityEngine.Screen.fullScreen) return;
+            if (settings.FullScreen)
+                UnityEngine.Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight,
+                    FullScreenMode.FullScreenWindow);
+            else
+                // Smaller than a small monitor, so that the window is not taken for full screen
+                UnityEngine.Screen.SetResolution(Mathf.Min(1440, Display.main.systemWidth * 9 / 10),
+                    Mathf.Min(900, Display.main.systemHeight * 9 / 10), FullScreenMode.Windowed);
+        }
+
+        void OnApplicationQuit()
+        {
+            if (settingsPath == null) return;
+            try
+            {
+                new Settings { FontScale = zoom, FullScreen = IsFullScreen() }.Save(settingsPath);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogException(e);
+            }
+        }
+
+        // A Linux window manager can make the window full screen, or end it, without telling Unity. The size tells
+        static bool IsFullScreen()
+        {
+            if (Platform.Mac || Platform.Windows) return UnityEngine.Screen.fullScreen;
+            var monitor = UnityEngine.Screen.currentResolution;
+            return UnityEngine.Screen.width == monitor.width && UnityEngine.Screen.height == monitor.height;
         }
 
         /// <summary>A window that does not come from a connection: a local shell, or the server menu.</summary>
@@ -202,7 +251,7 @@ namespace HolonTerm
 
         void SetZoom(float value)
         {
-            zoom = Mathf.Clamp(value, 0.5f, 2.5f);
+            zoom = Mathf.Clamp(value, Settings.MinFontScale, Settings.MaxFontScale);
             resizeAt = Time.unscaledTime;
         }
 
@@ -381,6 +430,7 @@ namespace HolonTerm
         // -holontermDrag <col,row,col,row> -holontermClick <col,row,count> (the selection is logged)
         // -holontermKey <up|down|left|right> presses Cmd+Option and the arrow, -holontermKey t presses Cmd+T
         // -holontermScroll <lines> -holontermZoom <factor> -holontermSize <WxH> -holontermCompose <composition text>
+        // -holontermSettings <path> uses that settings file, which is otherwise left alone during a capture
         // Runs them in the given order, 3 seconds apart, then quits
         IEnumerator DebugCapture()
         {
@@ -390,7 +440,7 @@ namespace HolonTerm
             for (int i = 0; i + 1 < args.Length; i++)
             {
                 string key = args[i], value = args[i + 1];
-                if (!key.StartsWith("-holonterm")) continue;
+                if (!key.StartsWith("-holonterm") || key == "-holontermSettings") continue;
                 if (key == "-holontermDelay") { delay = float.Parse(value); continue; } // seconds until the next action
                 yield return new WaitForSeconds(delay);
                 delay = 3;

@@ -33,7 +33,7 @@ The server menu behaves like a shell to the rest of the program: it sends the sa
 
 ## Status
 
-Implemented: local shell, effects, windows for ssh, Japanese input, copy and paste.
+Implemented: local shell, effects, windows for ssh, Japanese input, copy and paste, remembering the text size and full screen.
 
 Not yet done:
 

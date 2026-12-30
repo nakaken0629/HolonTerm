@@ -9,6 +9,8 @@
 AppId={{BB1C37E2-C942-4DE0-9D16-8E1BF97D9CE1}
 AppName={#AppName}
 AppVersion={#AppVersion}
+; Without this, Windows lists the app as name and version
+UninstallDisplayName={#AppName}
 AppPublisher=Kenji Nakagaki
 AppPublisherURL=https://github.com/nakaken0629/HolonTerm
 DefaultDirName={autopf}\{#AppName}

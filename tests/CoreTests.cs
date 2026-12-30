@@ -315,8 +315,18 @@ static class CoreTests
         var home = Path.Combine(Path.GetTempPath(), "holonterm test " + Guid.NewGuid().ToString("N"));
         var bin = Path.Combine(home, "bin");
         Directory.CreateDirectory(bin);
-        File.WriteAllText(Path.Combine(bin, "ssh"), "#!/bin/sh\necho \"real:$*\"\n");
+        File.WriteAllText(Path.Combine(bin, "ssh"), "#!/bin/sh\n" +
+            "if [ \"$1\" = -G ]; then\n" +
+            "  port=22; [ \"$2\" = -p ] && port=$3\n" +
+            "  for a; do host=$a; done\n" +
+            "  echo \"hostname $host\"; echo \"port $port\"; exit\n" +
+            "fi\n" +
+            "echo \"real:$*\"\n");
         System.Diagnostics.Process.Start("/bin/chmod", "+x \"" + Path.Combine(bin, "ssh") + "\"").WaitForExit();
+        // Stand-ins for the commands that list this machine's addresses and look names up
+        File.WriteAllText(Path.Combine(bin, "ip"), "#!/bin/sh\necho '    inet 192.0.2.7/24 scope global eth0'\necho '    inet6 2001:db8::7/64 scope global'\n");
+        File.WriteAllText(Path.Combine(bin, "getent"), "#!/bin/sh\n[ \"$2\" = my-alias ] && echo '192.0.2.7 STREAM my-alias'\n");
+        System.Diagnostics.Process.Start("/bin/chmod", "+x \"" + Path.Combine(bin, "ip") + "\" \"" + Path.Combine(bin, "getent") + "\"").WaitForExit();
         var rc = "PATH=\"$HOME/bin:$PATH\"\nPS1='$ '\nHISTFILE=/dev/null\n";
         File.WriteAllText(Path.Combine(home, ".zshrc"), rc);
         File.WriteAllText(Path.Combine(home, ".bash_profile"), rc);
@@ -379,6 +389,25 @@ static class CoreTests
             wait(() => request != null);
             if (request != null) send(OpenRequest.Response(request.Id, "pass"));
             Check(shell + " passthrough", true, wait(() => screen().Contains("real:host uptime")));
+
+            request = null;
+            send("ssh localhost\r");
+            Check(shell + " self runs here", true, wait(() => screen().Contains("real:localhost")));
+            send("ssh \"$(uname -n)\"; echo done=self\r");
+            Check(shell + " own name runs here", true, wait(() => screen().Contains("done=self")));
+            foreach (var self in new[] { "192.0.2.7", "2001:db8::7", "my-alias" })
+            {
+                send("ssh " + self + "\r");
+                Check(shell + " own address " + self, true, wait(() => screen().Contains("real:" + self)));
+            }
+            Check(shell + " self not requested", null, request);
+            send("ssh 192.0.2.70\r");
+            Check(shell + " another address", true, wait(() => request != null));
+            if (request != null) send(OpenRequest.Response(request.Id, "0"));
+            request = null;
+            send("ssh -p 2201 localhost\r");
+            Check(shell + " other port on localhost", true, wait(() => request != null));
+            if (request != null) send(OpenRequest.Response(request.Id, "0"));
 
             request = null;
             send("ssh piped | cat; echo token=[$HOLONTERM_TOKEN]\r");

@@ -9,6 +9,8 @@ A terminal emulator only sees bytes, so it cannot tell that `ssh` was typed in t
 3. HolonTerm opens a child window and runs the real `ssh` in its PTY.
 4. When that ends, HolonTerm closes the window and sends the exit status back to the wrapper.
 
+The wrapper skips this and runs `ssh` directly when the destination is the same machine. It decides that itself, because only it runs on the machine in question: HolonTerm does not know the name of a connected server. It reads `ssh -G` so that aliases in the config file are resolved the way `ssh` resolves them.
+
 ## Trust
 
 Server output also reaches the terminal, and must not be able to start commands on your machine. Each notice carries a secret known only to the shell that HolonTerm set up; notices without it are ignored.

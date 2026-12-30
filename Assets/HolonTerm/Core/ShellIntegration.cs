@@ -164,8 +164,50 @@ _holonterm_opens_shell() {
   done
   [ -n ""$dest"" ] && { [ -z ""$cmd"" ] || [ -n ""$tty"" ]; }
 }
+# The addresses of this machine's network interfaces. ip is on Linux, ifconfig on macOS
+_holonterm_own_addresses() {
+  (PATH=$PATH:/usr/sbin:/sbin; ip addr 2>/dev/null || ifconfig 2>/dev/null) |
+    awk '$1 == ""inet"" || $1 == ""inet6"" { sub(/^addr:/, """", $2); sub(/[\/%].*/, """", $2); print tolower($2) }'
+}
+# The addresses a name stands for. getent is on Linux, dscacheutil on macOS
+_holonterm_addresses_of() {
+  if command -v getent >/dev/null 2>&1; then
+    getent ahosts ""$1"" | awk '{ print tolower($1) }'
+  else
+    dscacheutil -q host -a name ""$1"" 2>/dev/null | awk '/address:/ { print tolower($2) }'
+  fi
+}
+# Is the destination this machine? ssh itself resolves aliases, URLs and the port.
+# Another port is usually a tunnel, a VM or a container, and through a jump host the name means something else
+_holonterm_is_self() {
+  local key value host= port= via= me=
+  while read -r key value; do
+    case $key in
+      hostname) host=$value ;;
+      port) port=$value ;;
+      proxyjump|proxycommand) [ ""$value"" = none ] || via=1 ;;
+    esac
+  done <<HOLONTERM_CONFIG
+$(command ssh -G ""$@"" 2>/dev/null)
+HOLONTERM_CONFIG
+  [ ""$port"" = 22 ] && [ -z ""$via"" ] || return 1
+  host=$(printf '%s' ""$host"" | tr '[:upper:]' '[:lower:]')
+  me=$(uname -n | tr '[:upper:]' '[:lower:]')
+  case $host in
+    localhost|127.*|::1|""$me""|""${me%%.*}""|""${me%%.*}.local"") return 0 ;;
+    '') return 1 ;;
+  esac
+  me=$(_holonterm_own_addresses)
+  { printf '%s\n' ""$host""; _holonterm_addresses_of ""$host""; } | (
+    while read -r value; do
+      case $value in 127.*|::1) exit 0 ;; esac
+      printf '%s\n' ""$me"" | grep -qxF -e ""${value%%\%*}"" && exit 0
+    done
+    exit 1
+  )
+}
 _holonterm_run() {
-  if [ ! -t 0 ] || [ ! -t 1 ]; then command ssh ""$@""; return; fi
+  if [ ! -t 0 ] || [ ! -t 1 ] || _holonterm_is_self ""$@""; then command ssh ""$@""; return; fi
   local id saved reply payload
   id=$$$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
   payload=$(printf '%s\0' ""$(_holonterm_which ssh)"" ""$PWD"" ""$SSH_AUTH_SOCK"" ""$PATH"" ""$@"" | base64 | tr -d '\n')

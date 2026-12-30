@@ -8,7 +8,7 @@ description: キーボードショートカットとマウス操作。
 | macOS | Windows | Linux |
 |---|---|---|
 | `Cmd+Option+矢印` | `Ctrl+Alt+矢印` | `Alt+Shift+矢印` |
-| `Cmd+T` | `Ctrl+Shift+T` | `Ctrl+Shift+T` |
+| `Cmd+N` | `Ctrl+Shift+N` | `Ctrl+Shift+N` |
 | `Cmd+C`、`Cmd+V`、`Cmd+W` | `Ctrl+Shift+C`、`Ctrl+Shift+V`、`Ctrl+Shift+W` | `Ctrl+Shift+C`、`Ctrl+Shift+V`、`Ctrl+Shift+W` |
 | `Cmd+↑` / `↓` | `Ctrl+Shift+↑` / `↓` | `Ctrl+Shift+↑` / `↓` |
 | `Cmd++`、`Cmd+-`、`Cmd+0` | `Ctrl++`、`Ctrl+-`、`Ctrl+0` | `Ctrl++`、`Ctrl+-`、`Ctrl+0` |
@@ -19,7 +19,7 @@ description: キーボードショートカットとマウス操作。
 |---|---|
 | `Cmd+Option+↑` | このウィンドウから開いた接続先へ移動する。待っている接続、最後に見た接続、最新の接続の順に選ぶ |
 | `Cmd+Option+↓` | 接続元のウィンドウへ戻る |
-| `Cmd+T` | 新しいルートウィンドウ（ローカルシェル。Windows ではサーバー選択画面）を右側に開く |
+| `Cmd+N` | 新しいルートウィンドウ（ローカルシェル。Windows ではサーバー選択画面）を右側に開く |
 | `Cmd+Option+←` / `→` | 同じ接続元の別の接続先へ移動する。ルートウィンドウでは、別のルートウィンドウへ移動する |
 | `Cmd+W` | 接続先のウィンドウを強制的に閉じる（ローカルシェルと閲覧のみのウィンドウは対象外） |
 

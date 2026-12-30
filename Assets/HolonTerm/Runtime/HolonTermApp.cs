@@ -127,10 +127,10 @@ namespace HolonTerm
             return root;
         }
 
-        // Cmd+T (Ctrl+Shift+T on Windows and Linux): another root window, to the right of the others
+        // Cmd+N (Ctrl+Shift+N on Windows and Linux): another root window, to the right of the others
         bool HandleNewWindow(Event e)
         {
-            if (e.type != EventType.KeyDown || e.keyCode != KeyCode.T || e.alt || !Platform.Shortcut(e)) return false;
+            if (e.type != EventType.KeyDown || e.keyCode != KeyCode.N || e.alt || !Platform.Shortcut(e)) return false;
             float right = float.MinValue;
             foreach (var w in windows)
                 if (w.Root == w && !w.Closing) right = Mathf.Max(right, w.Offset.x);
@@ -428,7 +428,7 @@ namespace HolonTerm
 
         // For checking development builds: -holontermType <input> -holontermShot <png>
         // -holontermDrag <col,row,col,row> -holontermClick <col,row,count> (the selection is logged)
-        // -holontermKey <up|down|left|right> presses Cmd+Option and the arrow, -holontermKey t presses Cmd+T
+        // -holontermKey <up|down|left|right> presses Cmd+Option and the arrow, -holontermKey n presses Cmd+N
         // -holontermScroll <lines> -holontermZoom <factor> -holontermSize <WxH> -holontermCompose <composition text>
         // -holontermSettings <path> uses that settings file, which is otherwise left alone during a capture
         // Runs them in the given order, 3 seconds apart, then quits
@@ -455,9 +455,9 @@ namespace HolonTerm
                     case "-holontermZoom": SetZoom(float.Parse(value)); break;
                     case "-holontermCompose": debugComposition = value; break;
                     case "-holontermKey":
-                        if (value == "t")
+                        if (value == "n")
                             HandleInput(new Event { type = EventType.KeyDown, command = Platform.Mac, control = !Platform.Mac,
-                                shift = !Platform.Mac, keyCode = KeyCode.T });
+                                shift = !Platform.Mac, keyCode = KeyCode.N });
                         else HandleInput(new Event { type = EventType.KeyDown, command = Platform.Mac, control = Platform.Windows, alt = true,
                             shift = !Platform.Mac && !Platform.Windows,
                             keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), value + "Arrow", true) });

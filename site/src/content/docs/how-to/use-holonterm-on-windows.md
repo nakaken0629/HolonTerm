@@ -17,4 +17,4 @@ Requirements: Windows 10 version 1809 or later, with the OpenSSH Client that Win
 3. Run `HolonTerm.exe`.
 4. Choose a server with `Up` and `Down` and press `Enter`, or type `user@host` and press `Enter`.
 
-Log out of the server to return to the menu. Press `Ctrl+Shift+T` for another menu window. To close a menu window, press `Esc` with nothing typed.
+Log out of the server to return to the menu. Press `Ctrl+Shift+N` for another menu window. To close a menu window, press `Esc` with nothing typed.

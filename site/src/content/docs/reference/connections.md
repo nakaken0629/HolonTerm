@@ -34,7 +34,7 @@ The wrapper functions are not loaded in the shell opened this way, so `ssh` type
 
 ## Root windows
 
-The first window and those opened with `Cmd+T` are root windows. Exiting the shell of a root window closes it and every connection opened from it. HolonTerm quits when the last window closes.
+The first window and those opened with `Cmd+N` are root windows. Exiting the shell of a root window closes it and every connection opened from it. HolonTerm quits when the last window closes.
 
 ## While connected
 

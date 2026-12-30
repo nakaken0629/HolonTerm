@@ -34,6 +34,9 @@ Known limits:
 - [Publish a release](docs/how-to/release.md)
 - [Work on the website](docs/how-to/work-on-the-website.md)
 
+**Reference**
+- [Demo video](docs/reference/demo-video.md)
+
 **Explanation**
 - [Architecture](docs/explanation/architecture.md)
 - [How new windows are opened](docs/explanation/how-new-windows-open.md)

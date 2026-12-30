@@ -2,6 +2,8 @@
 
 A cyberpunk terminal for macOS, Windows and Linux in which terminal windows float in cyberspace. Built with Unity.
 
+[![Watch the demo on YouTube](docs/images/demo.jpg)](https://youtu.be/7QnveVEo-k8)
+
 ![Two connections, each inside its own sphere and joined by cables carrying data](docs/images/connections.jpg)
 
 Running `ssh` in a HolonTerm shell opens the connection in a new window, farther into the distance, inside its own sphere and joined to the previous one by a data cable.

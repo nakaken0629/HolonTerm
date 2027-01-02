@@ -80,14 +80,40 @@ namespace HolonTerm
             var settings = Settings.Load(settingsPath);
             zoom = settings.FontScale;
             // Unity also remembers the mode of the last run. The settings file wins
-            if (settings.FullScreen == UnityEngine.Screen.fullScreen) return;
-            if (settings.FullScreen)
+            if (settings.FullScreen != UnityEngine.Screen.fullScreen) SetFullScreen(settings.FullScreen);
+        }
+
+        static void SetFullScreen(bool full)
+        {
+            if (full)
                 UnityEngine.Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight,
                     FullScreenMode.FullScreenWindow);
             else
                 // Smaller than a small monitor, so that the window is not taken for full screen
                 UnityEngine.Screen.SetResolution(Mathf.Min(1440, Display.main.systemWidth * 9 / 10),
                     Mathf.Min(900, Display.main.systemHeight * 9 / 10), FullScreenMode.Windowed);
+        }
+
+        // F11 on Linux, where Unity has no key of its own for it. macOS and Windows have theirs
+        bool HandleFullScreen(Event e)
+        {
+            if (Platform.Mac || Platform.Windows || e.type != EventType.KeyDown || e.keyCode != KeyCode.F11 ||
+                e.shift || e.control || e.alt || e.command) return false;
+            StartCoroutine(ToggleFullScreen());
+            return true;
+        }
+
+        static IEnumerator ToggleFullScreen()
+        {
+            bool full = !IsFullScreen();
+            // The window manager changed the mode without telling Unity, which then changes nothing.
+            // Setting the mode the window is already in brings Unity up to date first
+            if (UnityEngine.Screen.fullScreen == full)
+            {
+                SetFullScreen(!full);
+                yield return new WaitForSeconds(0.5f);
+            }
+            SetFullScreen(full);
         }
 
         void OnApplicationQuit()
@@ -368,7 +394,7 @@ namespace HolonTerm
         void HandleInput(Event e)
         {
             if (e.isMouse) Focused?.HandleMouse(e, cam);
-            else if (!HandleZoom(e) && !HandleNewWindow(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
+            else if (!HandleFullScreen(e) && !HandleZoom(e) && !HandleNewWindow(e) && !HandleSwitch(e)) Focused?.HandleKey(e, composing);
         }
 
         // Cmd (Ctrl+Shift on Windows and Linux) and arrows move without closing: up to the connection, down to the origin,

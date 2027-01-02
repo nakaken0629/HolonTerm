@@ -33,9 +33,11 @@ The server menu behaves like a shell to the rest of the program: it sends the sa
 
 ## Status
 
-Implemented: local shell, effects, windows for ssh, Japanese input, copy and paste, remembering the text size and full screen.
+Implemented: local shell, effects, windows for ssh, Japanese input (not on Linux), copy and paste, remembering the text size and full screen.
 
 Not yet done:
 
-- On Linux, nothing has been verified on physical hardware. Input methods and sound have not been verified.
+- On Linux, nothing has been verified on physical hardware, and sound has not been verified.
+- On Linux, Japanese input does not work: Unity 6000.4 does not support input methods there ([#25](https://github.com/nakaken0629/HolonTerm/issues/25)).
+- On Linux, HiDPI has not been verified. In a virtual machine `Screen.dpi` was 0, so the text size there is the one for ordinary screens, whatever scaling the desktop uses.
 - On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand.

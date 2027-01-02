@@ -52,4 +52,4 @@ Typing, pasting, clicking and resizing clear the selection, as does output that 
 
 The number of columns and rows follows the size of the application window.
 
-Japanese input methods are supported. Text being composed is shown at the cursor.
+Japanese input methods are supported, except on Linux. Text being composed is shown at the cursor.

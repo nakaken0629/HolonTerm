@@ -37,6 +37,12 @@ History holds 5000 lines. In full-screen applications such as `less` or `vim`, s
 
 Typing, pasting, clicking and resizing clear the selection, as does output that overwrites the selected text.
 
+## Full screen
+
+| Input | Action |
+|---|---|
+| `F11` (Linux only) | Switch between a window and full screen |
+
 ## Text size
 
 | Input | Action |

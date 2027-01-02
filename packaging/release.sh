@@ -10,7 +10,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 VERSION=$(cat VERSION)
-UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.4.2f1/Unity.app}"
+UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-holonterm}"
 DIST=$ROOT/dist
 SUFFIX=

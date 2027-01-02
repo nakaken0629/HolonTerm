@@ -37,5 +37,6 @@ Implemented: local shell, effects, windows for ssh, Japanese input, copy and pas
 
 Not yet done:
 
-- On Linux, nothing has been verified on physical hardware. Input methods and sound have not been verified.
+- On Linux, nothing has been verified on physical hardware, and sound has not been verified. Japanese input has been tried with IBus and Fcitx5 on Debian 13 only.
+- On Linux, HiDPI has not been verified. With Unity 6000.4, `Screen.dpi` was 0 in a virtual machine, so the text size there was the one for ordinary screens, whatever scaling the desktop used.
 - On Windows, keyboard and mouse operation, input methods and password prompts have not been verified by hand.

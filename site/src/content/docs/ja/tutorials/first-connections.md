@@ -5,7 +5,7 @@ description: 2台の練習用サーバーに接続して、ウィンドウを行
 
 このチュートリアルでは、HolonTerm をビルドし、自分のマシン上の練習用サーバー2台に接続して、ウィンドウを行き来します。
 
-macOS、Unity 6000.4.2f1、起動中の Docker が必要です。まずソースコードを取得し、そのフォルダで作業します。
+macOS、Unity 6000.7.1f1、起動中の Docker が必要です。まずソースコードを取得し、そのフォルダで作業します。
 
 ```sh
 git clone https://github.com/nakaken0629/HolonTerm.git

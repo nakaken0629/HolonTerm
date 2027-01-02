@@ -22,7 +22,7 @@ Known limits:
 
 - Only ssh connections open new windows. telnet is out of scope.
 - On Windows, typing, mouse operation, input methods and password prompts have had little testing.
-- On Linux, the app has been tried only in virtual machines: Ubuntu 22.04 with GNOME, and Debian 13 and Fedora 45 with Xfce. Input methods and sound have not been verified.
+- On Linux, the app has been tried only in virtual machines: Ubuntu 22.04 with GNOME, and Debian 13 and Fedora 45 with Xfce. Japanese input [does not work](https://github.com/nakaken0629/HolonTerm/issues/25). Sound has not been verified.
 - To open windows for further connections, HolonTerm loads shell functions on the servers you connect to. See [how it works](docs/explanation/how-new-windows-open.md).
 
 ## Developer documentation

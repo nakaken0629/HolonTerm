@@ -2,7 +2,7 @@
 # Unit test Core with the Mono bundled with Unity, or with an installed Mono
 set -eu
 cd "$(dirname "$0")/.."
-UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.4.2f1/Unity.app}"
+UNITY="${UNITY:-/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app}"
 SCRIPTING="$UNITY/Contents/Resources/Scripting"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT

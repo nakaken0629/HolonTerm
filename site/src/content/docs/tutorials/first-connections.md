@@ -5,7 +5,7 @@ description: Connect to two practice servers and move between the windows.
 
 In this tutorial you build HolonTerm, connect to two practice servers on your own machine, and move between the windows.
 
-You need macOS, Unity 6000.4.2f1 and Docker (running). Get the source code first, then work in its folder:
+You need macOS, Unity 6000.7.1f1 and Docker (running). Get the source code first, then work in its folder:
 
 ```sh
 git clone https://github.com/nakaken0629/HolonTerm.git

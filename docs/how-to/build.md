@@ -1,6 +1,6 @@
 # Build HolonTerm
 
-Requirements: Unity 6000.4.2f1 on macOS. A Windows build also needs the **Windows Build Support (Mono)** module, and a Linux build the **Linux Build Support (Mono)** module.
+Requirements: Unity 6000.7.1f1 on macOS. A Windows build also needs the **Windows Build Support (Mono)** module, and a Linux build the **Linux Build Support (Mono)** module.
 
 ## Build from the Unity editor
 
@@ -14,7 +14,7 @@ The macOS app is written to `Build/HolonTerm.app`, the Windows one to `Build/win
 Close the project in the editor first.
 
 ```sh
-/Applications/Unity/Hub/Editor/6000.4.2f1/Unity.app/Contents/MacOS/Unity \
+/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity \
   -batchmode -quit -projectPath "$PWD" \
   -executeMethod HolonTerm.EditorTools.Build.Mac -logFile build.log
 ```

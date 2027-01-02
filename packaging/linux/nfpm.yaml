@@ -29,7 +29,7 @@ contents:
 overrides:
   deb:
     depends:
-      # Unity 6000.4's player needs glibc 2.35, which rules out Red Hat Enterprise Linux 9 and its rebuilds
+      # The minimum found with Unity 6000.4, which ruled out Red Hat Enterprise Linux 9. Not rechecked with 6000.7
       - libc6 (>= 2.35)
       - openssh-client
       - libgl1

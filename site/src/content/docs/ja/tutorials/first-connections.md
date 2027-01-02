@@ -53,7 +53,7 @@ ssh container-2
 
 ## 5. 接続を切らずに戻って見る
 
-`Cmd+Option+↓` を押すと `container-1` に戻ります。タイトルには閲覧のみ（read only）と表示されます。`Cmd+Option+↑` で `container-2` に戻ります。
+`Cmd+↓` を押すと `container-1` に戻ります。タイトルには閲覧のみ（read only）と表示されます。`Cmd+↑` で `container-2` に戻ります。
 
 ## 6. 切断する
 

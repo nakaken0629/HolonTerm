@@ -15,7 +15,7 @@ namespace HolonTerm
         const float EnterTime = 0.5f;     // into the sphere
         const float CloseTime = 0.5f;     // the connected window closes
         const float ReturnTime = 0.5f;    // back to the window it came from
-        const float VisitTime = 0.7f;     // moving with Cmd+Option and the arrows
+        const float VisitTime = 0.7f;     // moving with Cmd and the arrows
         const float Ghost = 0.85f;        // how much the near window fades while showing the sphere and cable
 
         Coroutine flight;

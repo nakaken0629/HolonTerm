@@ -65,7 +65,7 @@ namespace HolonTerm
             set { if (waiting != value) { waiting = value; dirty = true; } }
         }
 
-        static string WaitingLabel => "  [read only: " + Platform.SwitchName + "+↑ for the connection]";
+        static string WaitingLabel => "  [read only: " + Platform.ShortcutName + "+↑ for the connection]";
 
         /// <summary>Skips the effects and makes it fully open.</summary>
         public void Settle()
@@ -611,10 +611,9 @@ namespace HolonTerm
                 if (e.keyCode == KeyCode.V) Paste(GUIUtility.systemCopyBuffer);
                 else if (e.keyCode == KeyCode.C) Copy();
                 else if (e.keyCode == KeyCode.W && Connection != null && !waiting) BeginClose();
-                else if (e.keyCode == KeyCode.UpArrow) Scroll(terminal.Rows - 1);
-                else if (e.keyCode == KeyCode.DownArrow) Scroll(1 - terminal.Rows);
                 return;
             }
+            if (Platform.Mac && e.command) return; // Cmd never reaches the shell, also with Option
 
             if (e.shift && (e.keyCode == KeyCode.PageUp || e.keyCode == KeyCode.PageDown))
             {

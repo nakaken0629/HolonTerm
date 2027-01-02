@@ -18,15 +18,14 @@ namespace HolonTerm
             "Noto Sans Mono CJK JP", "Noto Sans CJK JP",
         };
 
-        /// <summary>Copy, paste, close and paging. Ctrl alone belongs to the shell, so Windows and Linux add Shift.</summary>
-        public static bool Shortcut(Event e) => Mac ? e.command : e.control && e.shift && !e.alt;
+        /// <summary>
+        /// The modifier of every operation of the application: Cmd, or Ctrl+Shift because Ctrl alone belongs to the shell.
+        /// </summary>
+        public static bool Shortcut(Event e) => (Mac ? e.command : e.control && e.shift) && !e.alt;
 
+        public static string ShortcutName => Mac ? "Cmd" : "Ctrl+Shift";
+
+        /// <summary>Text size is the exception: Ctrl with + - 0 is what browsers and terminals use.</summary>
         public static bool ZoomShortcut(Event e) => Mac ? e.command : e.control && !e.alt;
-
-        /// <summary>Linux desktops switch workspaces with Ctrl+Alt and arrows, so Linux uses Alt+Shift.</summary>
-        public static bool SwitchShortcut(Event e) =>
-            Mac ? e.command && e.alt : Windows ? e.control && e.alt : e.alt && e.shift && !e.control;
-
-        public static string SwitchName => Mac ? "Cmd+Option" : Windows ? "Ctrl+Alt" : "Alt+Shift";
     }
 }

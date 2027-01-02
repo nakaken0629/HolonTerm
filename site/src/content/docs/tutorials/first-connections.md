@@ -53,7 +53,7 @@ The same thing happens again, one level deeper.
 
 ## 5. Look back without disconnecting
 
-Press `Cmd+Option+Down`. You are back at `container-1`, and its title says it is read only. Press `Cmd+Option+Up` to return to `container-2`.
+Press `Cmd+Down`. You are back at `container-1`, and its title says it is read only. Press `Cmd+Up` to return to `container-2`.
 
 ## 6. Disconnect
 
